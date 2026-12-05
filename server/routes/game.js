@@ -5,7 +5,7 @@ import { SOLVABLE_BOARDS } from '../data/grid-boards.js';
 import { dailyPuzzles, msUntilReset, todayIST } from '../daily.js';
 import { loadRun, saveRun } from '../runs.js';
 import { sql, tx } from '../db.js';
-import { grantRewards, publicUser, bumpQuests, questsWithProgress, recordModeCompletion, findUser } from '../progress.js';
+import { grantRewards, spendCoins, publicUser, bumpQuests, questsWithProgress, recordModeCompletion, findUser } from '../progress.js';
 import { MAX_GUESSES, newWordleRun, submitWordleGuess } from '../game/wordle.js';
 import { STARTING_LIVES, gridFilled, newGridRun, revealGrid, submitGridCell } from '../game/grid.js';
 import { MAX_MISSES, newPathRun, submitPathGuess } from '../game/path.js';
@@ -14,6 +14,7 @@ import {
   MAX_REROLLS,
   assignSlot,
   newTitleRun,
+  setCaptainSlot,
   simulateSeason,
   spinReel,
   titleRunPayload,
@@ -119,6 +120,7 @@ function wordlePayload(run, target, day) {
       player: publicPlayer(PLAYER_BY_ID.get(guess.playerId)),
       clue: guess.clue,
     })),
+    hints: run.hints ?? [],
     target: run.status === 'playing' ? null : publicPlayer(target),
     reward: { dp: 150, coins: 50, xp: 120 },
   };
@@ -143,6 +145,44 @@ gameRouter.post('/daily/wordle/new', (req, res) => {
   const run = { ...newWordleRun(nextTarget.id), round: (prev?.round ?? 1) + 1 };
   saveRun(req.user.id, day, 'wordle', run);
   res.json(envelope(req.user.id, day, wordlePayload(run, nextTarget, day)));
+});
+
+gameRouter.post('/daily/wordle/hint', (req, res) => {
+  const day = todayIST();
+  const { wordle } = dailyPuzzles(day);
+
+  const outcome = tx(() => {
+    const run = loadRun(req.user.id, day, 'wordle');
+    if (!run || run.status !== 'playing') return { error: 'Start or resume a Wordle round first.' };
+    const target = PLAYER_BY_ID.get(run.targetId) ?? wordle.target;
+    run.hints = run.hints ?? [];
+
+    const pool = [
+      { key: 'nation', label: 'Nation', value: target.country },
+      { key: 'role', label: 'Role', value: target.role },
+      { key: 'team', label: 'Current Team', value: target.currentTeam },
+      { key: 'debut', label: 'IPL Debut', value: String(target.debut) },
+      { key: 'titles', label: 'IPL Titles', value: String(target.titles) },
+      { key: 'matches', label: 'IPL Matches', value: String(target.matches) },
+    ].filter((item) => !run.hints.some((h) => h.key === item.key));
+
+    if (!pool.length) return { error: 'All scout hints already revealed for this round.' };
+
+    const spent = spendCoins(req.user.id, day, 'wordle-hint', 30);
+    if (!spent.ok) return { error: spent.error };
+
+    const picked = pool[crypto.randomInt(0, pool.length)];
+    run.hints.push(picked);
+    saveRun(req.user.id, day, 'wordle', run);
+    return { run, target, picked };
+  });
+
+  if (outcome.error) return fail(res, 400, outcome.error);
+  res.json(
+    envelope(req.user.id, day, wordlePayload(outcome.run, outcome.target, day), {
+      notice: `Scout Hint: ${outcome.picked.label} is ${outcome.picked.value} (-30 CR)`,
+    }),
+  );
 });
 
 gameRouter.post('/daily/wordle/guess', (req, res) => {
@@ -218,7 +258,32 @@ gameRouter.post('/daily/wordle/guess', (req, res) => {
 // ---------------------------------------------------------------------------
 // 3×3 Grid
 // ---------------------------------------------------------------------------
+function cellRarityPct(boardIndex, cellIndex, playerId) {
+  const total = sql(
+    'SELECT COALESCE(SUM(picks), 0) AS total FROM grid_picks WHERE board_index = ? AND cell_index = ?',
+  ).get(boardIndex, cellIndex)?.total ?? 0;
+  if (!total) return null;
+  const mine = sql(
+    'SELECT picks FROM grid_picks WHERE board_index = ? AND cell_index = ? AND player_id = ?',
+  ).get(boardIndex, cellIndex, playerId)?.picks ?? 0;
+  return Math.max(1, Math.round((mine / total) * 100));
+}
+
 function gridPayload(run, board, day) {
+  const cells = run.cells.map((cell, idx) =>
+    cell
+      ? {
+          player: publicPlayer(PLAYER_BY_ID.get(cell.playerId)),
+          auto: Boolean(cell.auto),
+          rarity: cell.auto ? null : cellRarityPct(run.boardIndex ?? board.index, idx, cell.playerId),
+        }
+      : null,
+  );
+  const rarities = cells.filter((c) => c && typeof c.rarity === 'number').map((c) => c.rarity);
+  const immaculateScore = rarities.length
+    ? Math.round(rarities.reduce((sum, r) => sum + r, 0) / rarities.length)
+    : null;
+
   return {
     mode: 'grid',
     day,
@@ -226,17 +291,11 @@ function gridPayload(run, board, day) {
     status: run.status,
     rows: board.rows.map((row) => row.label),
     cols: board.cols.map((col) => col.label),
-    cells: run.cells.map((cell) =>
-      cell
-        ? {
-            player: publicPlayer(PLAYER_BY_ID.get(cell.playerId)),
-            auto: Boolean(cell.auto),
-          }
-        : null,
-    ),
+    cells,
     lives: run.lives,
     maxLives: STARTING_LIVES,
     filled: gridFilled(run),
+    immaculateScore,
   };
 }
 
@@ -280,7 +339,14 @@ gameRouter.post('/daily/grid/cell', (req, res) => {
     const applied = submitGridCell(run, board, index, playerId);
     if (applied.error) return { error: applied.error };
 
-    if (applied.valid && !isReplay) bumpQuests(req.user.id, day, 'grid_filled', 1);
+    if (applied.valid) {
+      sql(
+        `INSERT INTO grid_picks (board_index, cell_index, player_id, picks)
+         VALUES (?, ?, ?, 1)
+         ON CONFLICT (board_index, cell_index, player_id) DO UPDATE SET picks = grid_picks.picks + 1`,
+      ).run(run.boardIndex ?? board.index, index, playerId);
+      if (!isReplay) bumpQuests(req.user.id, day, 'grid_filled', 1);
+    }
 
     const ended = run.status === 'won' || run.status === 'lost';
     let rewards = null;
@@ -318,6 +384,32 @@ gameRouter.post('/daily/grid/cell', (req, res) => {
       rewards: outcome.rewards,
       sweep: outcome.sweep,
       notice: outcome.run.status !== 'playing' ? modeFinishedNotice('grid', outcome.run.round) : null,
+    }),
+  );
+});
+
+gameRouter.post('/daily/grid/life', (req, res) => {
+  const day = todayIST();
+  const defaultBoard = dailyPuzzles(day).grid.board;
+
+  const outcome = tx(() => {
+    const run = loadRun(req.user.id, day, 'grid');
+    if (!run || run.status !== 'playing') return { error: 'Extra life is only available during an active grid.' };
+    if (run.lives >= STARTING_LIVES) return { error: 'Lives are already full.' };
+
+    const spent = spendCoins(req.user.id, day, 'grid-life', 40);
+    if (!spent.ok) return { error: spent.error };
+
+    run.lives += 1;
+    saveRun(req.user.id, day, 'grid', run);
+    const board = SOLVABLE_BOARDS[run.boardIndex] ?? defaultBoard;
+    return { run, board };
+  });
+
+  if (outcome.error) return fail(res, 400, outcome.error);
+  res.json(
+    envelope(req.user.id, day, gridPayload(outcome.run, outcome.board, day), {
+      notice: '+1 Extra Life added (-40 CR)',
     }),
   );
 });
@@ -608,6 +700,20 @@ gameRouter.post('/titlerun/assign', (req, res) => {
   res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
 });
 
+gameRouter.post('/titlerun/captain', (req, res) => {
+  const slot = int(req.body?.slot);
+  if (slot === null) return fail(res, 400, 'Pick a squad slot for captain.');
+
+  const day = todayIST();
+  const stored = loadTitleRun(req.user.id);
+  const run = stored?.run ?? newTitleRun();
+
+  const applied = setCaptainSlot(run, slot);
+  if (applied.error) return fail(res, 400, applied.error);
+  saveTitleRun(req.user.id, run, stored?.day ?? null);
+  res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
+});
+
 gameRouter.post('/titlerun/simulate', (req, res) => {
   const day = todayIST();
   const stored = loadTitleRun(req.user.id);
@@ -648,6 +754,29 @@ gameRouter.post('/titlerun/reset', (req, res) => {
   const run = newTitleRun();
   saveTitleRun(req.user.id, run, stored?.day ?? null);
   res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
+});
+
+gameRouter.post('/titlerun/boost', (req, res) => {
+  const day = todayIST();
+  const stored = loadTitleRun(req.user.id);
+  const run = stored?.run;
+  if (!run || run.results) return fail(res, 400, 'Start a draft before buying extra re-rolls.');
+
+  const outcome = tx(() => {
+    const spent = spendCoins(req.user.id, day, 'titlerun-reroll', 25);
+    if (!spent.ok) return { error: spent.error };
+    run.rerolls += 2;
+    saveTitleRun(req.user.id, run, stored?.day ?? null);
+    return { run };
+  });
+
+  if (outcome.error) return fail(res, 400, outcome.error);
+  res.json(
+    titleEnvelope(req.user.id, outcome.run, day, {
+      maxRerolls: MAX_REROLLS,
+      notice: '+2 Reel Re-rolls added (-25 CR)',
+    }),
+  );
 });
 
 export { publicPlayer };

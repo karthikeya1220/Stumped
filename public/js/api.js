@@ -19,11 +19,13 @@ export const api = {
 
   wordle: () => request('/api/daily/wordle'),
   wordleNew: () => request('/api/daily/wordle/new', { method: 'POST' }),
+  wordleHint: () => request('/api/daily/wordle/hint', { method: 'POST' }),
   wordleGuess: (playerId) =>
     request('/api/daily/wordle/guess', { method: 'POST', body: JSON.stringify({ playerId }) }),
 
   grid: () => request('/api/daily/grid'),
   gridNew: () => request('/api/daily/grid/new', { method: 'POST' }),
+  gridLife: () => request('/api/daily/grid/life', { method: 'POST' }),
   gridCell: (index, playerId) =>
     request('/api/daily/grid/cell', { method: 'POST', body: JSON.stringify({ index, playerId }) }),
   gridReveal: () => request('/api/daily/grid/reveal', { method: 'POST' }),
@@ -40,10 +42,16 @@ export const api = {
 
   titlerun: () => request('/api/titlerun'),
   titlerunSpin: () => request('/api/titlerun/spin', { method: 'POST' }),
+  titlerunBoost: () => request('/api/titlerun/boost', { method: 'POST' }),
   titlerunAssign: (slot) =>
     request('/api/titlerun/assign', { method: 'POST', body: JSON.stringify({ slot }) }),
+  titlerunCaptain: (slot) =>
+    request('/api/titlerun/captain', { method: 'POST', body: JSON.stringify({ slot }) }),
   titlerunSimulate: () => request('/api/titlerun/simulate', { method: 'POST' }),
   titlerunReset: () => request('/api/titlerun/reset', { method: 'POST' }),
+
+  stats: () => request('/api/stats'),
+  archiveSeasons: () => request('/api/archive/seasons'),
 
   register: (handle, email, password) =>
     request('/api/auth/register', { method: 'POST', body: JSON.stringify({ handle, email, password }) }),

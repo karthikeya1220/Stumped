@@ -72,6 +72,20 @@ export function grantRewards(userId, day, source, { xp = 0, dp = 0, coins = 0, n
   ).run(userId, day, source, dp, coins, xp, now);
 }
 
+/** Atomically deduct coins inside a caller transaction, returning ok/error. */
+export function spendCoins(userId, day, source, amount, now = Date.now()) {
+  const user = findUser(userId);
+  if (!user || user.coins < amount) {
+    return { ok: false, error: `Need ${amount} CR — play more modes or claim quests to earn coins.` };
+  }
+  sql('UPDATE users SET coins = coins - ?, updated_at = ? WHERE id = ?').run(amount, now, userId);
+  sql(
+    `INSERT INTO ledger (user_id, day, source, dp, coins, xp, created_at)
+     VALUES (?, ?, ?, 0, ?, 0, ?)`,
+  ).run(userId, day, source, -amount, now);
+  return { ok: true };
+}
+
 /** Extend the daily streak when a player finishes their first mode of the day. */
 export function noteDailyCompletion(userId, day, now = Date.now()) {
   const user = findUser(userId);

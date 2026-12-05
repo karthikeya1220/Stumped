@@ -100,3 +100,26 @@ metaRouter.get('/leaderboard', (req, res) => {
 metaRouter.get('/archive/seasons', (_req, res) => {
   res.json({ seasons: SEASON_ROWS, records: RECORDS });
 });
+
+metaRouter.get('/stats', (req, res) => {
+  const day = todayIST();
+  const totals = modeTotals(req.user.id);
+  const history = historyFor(req.user.id, day, 14);
+  const wordleRows = sql(
+    `SELECT moves, solved FROM daily_runs WHERE user_id = ? AND mode = 'wordle' AND finished = 1`,
+  ).all(req.user.id);
+
+  const wordleDist = [0, 0, 0, 0, 0, 0];
+  for (const r of wordleRows) {
+    if (r.solved && r.moves >= 1 && r.moves <= 6) {
+      wordleDist[r.moves - 1] += 1;
+    }
+  }
+
+  res.json({
+    user: publicUser(req.user),
+    totals,
+    history,
+    wordleDist,
+  });
+});

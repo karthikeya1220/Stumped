@@ -30,6 +30,7 @@ export const icons = {
   refresh: (s = 16) => svg('<path d="M21 12a9 9 0 11-2.6-6.4"/><path d="M21 3v6h-6"/>', s),
   arrowUp: (s = 13) => svg('<path d="M12 19V5M6 11l6-6 6 6"/>', s),
   arrowDown: (s = 13) => svg('<path d="M12 5v14M6 13l6 6 6-6"/>', s),
+  chart: (s = 17) => svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', s),
 };
 
 export const TEAM_DOTS = {

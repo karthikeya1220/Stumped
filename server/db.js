@@ -91,6 +91,14 @@ db.exec(`
     awarded    INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS grid_picks (
+    board_index INTEGER NOT NULL,
+    cell_index  INTEGER NOT NULL,
+    player_id   INTEGER NOT NULL,
+    picks       INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (board_index, cell_index, player_id)
+  );
 `);
 
 /** Run a function inside an immediate write transaction. */
