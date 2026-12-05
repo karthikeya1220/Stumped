@@ -1,0 +1,18 @@
+{
+  "name": "dugoutdle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DUGOUTDLE — a daily IPL cricket games platform with a server-authoritative puzzle engine, accounts, streaks, quests and leaderboards.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DUGOUTDLE — Daily IPL Cricket Games</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Outfit', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            iplCanvas: '#091124',
+            iplCard: '#101E3D',
+            iplSurface: '#172B56',
+            iplBorder: '#243F7A',
+            iplRoyal: '#19388A',
+            iplSky: '#4F91CD',
+            iplGold: '#F5A623',
+            clueExact: '#16A34A',
+            clueClose: '#D97706',
+            clueMiss: '#334155',
+            clueWrong: '#DC2626'
+          },
+          animation: {
+            'flip-in': 'flipIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'pop': 'pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+          },
+          keyframes: {
+            flipIn: {
+              '0%': { transform: 'rotateX(90deg) scale(0.94)', opacity: '0' },
+              '100%': { transform: 'rotateX(0deg) scale(1)', opacity: '1' },
+            },
+            pop: {
+              '0%': { transform: 'scale(0.92)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #091124;
+      color: #F8FAFC;
+      font-family: 'Outfit', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Official IPL Broadcast Midnight Navy & Royal Blue Atmosphere */
+    .ipl-broadcast-bg {
+      background-image:
+        radial-gradient(circle at 15% -5%, rgba(25, 56, 138, 0.48) 0%, transparent 48%),
+        radial-gradient(circle at 88% 0%, rgba(79, 145, 205, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(245, 166, 35, 0.08) 0%, transparent 50%),
+        linear-gradient(180deg, #091124 0%, #0C162E 100%);
+      background-attachment: fixed;
+    }
+
+    .ipl-panel {
+      background: #101E3D;
+      border: 1px solid #243F7A;
+      box-shadow: 0 10px 30px -10px rgba(3, 8, 20, 0.75);
+    }
+
+    .ipl-header-bar {
+      background: rgba(9, 17, 36, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid #243F7A;
+    }
+
+    .tactile-card {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .tactile-card:hover {
+      transform: translateY(-3px);
+      background-color: #14254B;
+      border-color: #4F91CD;
+      box-shadow: 0 16px 34px -10px rgba(79, 145, 205, 0.22);
+    }
+
+    .tactile-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* High-Contrast Unmistakable In-Game Clue Tiles */
+    .tile-exact {
+      background-color: #16A34A;
+      border: 1px solid #22C55E;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px -2px rgba(22, 163, 74, 0.45);
+    }
+    .tile-close {
+      background-color: #D97706;
+      border: 1px solid #F59E0B;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px -2px rgba(217, 119, 6, 0.45);
+    }
+    .tile-miss {
+      background-color: #334155;
+      border: 1px solid #475569;
+      color: #E2E8F0;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #091124; }
+    ::-webkit-scrollbar-thumb { background: #243F7A; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4F91CD; }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body class="ipl-broadcast-bg min-h-screen flex flex-col selection:bg-iplGold selection:text-slate-950">
+
+  <canvas id="confetti-canvas"></canvas>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- OFFICIAL IPL BROADCAST HEADER -->
+  <header class="sticky top-0 z-40 ipl-header-bar">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        
+        <!-- Brand & IPL Crest -->
+        <button onclick="navigateTo('hub')" class="flex items-center gap-3 text-left group tactile-btn">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-iplRoyal via-blue-700 to-iplSky p-[1.5px] shadow-lg shadow-blue-900/50">
+            <div class="w-full h-full bg-iplCanvas rounded-[10px] flex items-center justify-center">
+              <!-- IPL Stumps & Ball Emblem -->
+              <svg class="w-6 h-6 text-iplGold group-hover:scale-110 transition-transform" viewBox="0 0 32 32" fill="none">
+                <rect x="7" y="6" width="2.5" height="20" rx="1" fill="#4F91CD"/>
+                <rect x="14.75" y="6" width="2.5" height="20" rx="1" fill="#4F91CD"/>
+                <rect x="22.5" y="6" width="2.5" height="20" rx="1" fill="#4F91CD"/>
+                <rect x="6" y="4.5" width="9" height="2" rx="1" fill="#F5A623"/>
+                <rect x="17" y="4.5" width="9" height="2" rx="1" fill="#F5A623"/>
+                <circle cx="24" cy="22" r="4.5" fill="#F5A623" stroke="#091124" stroke-width="1.5"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-black text-xl sm:text-2xl tracking-tight text-white">
+                DUGOUT<span class="text-iplSky">DLE</span>
+              </span>
+              <span class="text-[10px] font-mono font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-iplRoyal border border-iplSky/40 text-iplGold">
+                IPL EDITION
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 font-medium">Daily Indian Premier League Trivia & Games</p>
+          </div>
+        </button>
+
+        <!-- Center Telemetry: Reset Timer & Daily Sweep -->
+        <div class="hidden lg:flex items-center gap-4 bg-iplCard border border-iplBorder rounded-2xl px-4 py-2">
+          <div class="flex items-center gap-2.5 pr-4 border-r border-iplBorder">
+            <span class="w-2 h-2 rounded-full bg-iplGold animate-ping"></span>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">IST Midnight Reset</div>
+              <div id="ist-countdown" class="font-mono text-sm font-extrabold text-iplSky">09:32:45</div>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Daily Sweep</div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <div id="sweep-dots" class="flex gap-1"></div>
+              <span id="sweep-count" class="font-mono text-xs font-extrabold text-iplGold">0/4</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right HUD: XP, Streak, Currencies, Sound Toggle -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="hidden sm:flex flex-col bg-iplCard border border-iplBorder rounded-xl px-3 py-1.5 min-w-[152px]">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span id="hud-level-title" class="text-iplSky">Lv.4 · Powerplay Pro</span>
+              <span id="hud-xp-text" class="font-mono text-slate-400">340/500</span>
+            </div>
+            <div class="w-full h-1.5 bg-iplCanvas rounded-full overflow-hidden mt-1">
+              <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-iplSky to-iplGold transition-all duration-500" style="width: 68%"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-iplCard border border-iplBorder rounded-xl px-2.5 py-1.5" title="Daily Streak">
+            <span class="text-base">🔥</span>
+            <div class="leading-tight">
+              <div id="hud-streak" class="font-mono text-xs sm:text-sm font-extrabold text-iplGold">5d</div>
+              <div class="text-[9px] uppercase tracking-wider text-slate-400 hidden sm:block">Streak</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 bg-iplCard border border-iplBorder rounded-xl px-3 py-1.5">
+            <div class="text-right">
+              <div class="flex items-center gap-1 justify-end">
+                <span class="text-xs font-mono font-extrabold text-iplSky" id="hud-dp">1,250</span>
+                <span class="text-[10px] font-bold text-slate-400">DP</span>
+              </div>
+              <div class="flex items-center gap-1 justify-end">
+                <span class="text-xs font-mono font-extrabold text-iplGold" id="hud-coins">420</span>
+                <span class="text-[10px] font-bold text-slate-400">🪙</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="sound-toggle-btn" onclick="toggleSound()" class="tactile-btn p-2.5 rounded-xl bg-iplCard border border-iplBorder hover:border-iplSky text-iplSky" title="Toggle Sound Effects">
+            <svg id="sound-icon-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+            </svg>
+            <svg id="sound-icon-off" class="w-5 h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Bar -->
+      <div class="mt-3 pt-2.5 border-t border-iplBorder/60 flex items-center justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-1.5">
+          <button onclick="navigateTo('hub')" data-nav="hub" class="nav-pill tactile-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-iplGold text-slate-950 shadow-sm whitespace-nowrap">
+            🏟️ Hub & Dailies
+          </button>
+          <button onclick="navigateTo('challenges')" data-nav="challenges" class="nav-pill tactile-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:bg-iplSurface whitespace-nowrap flex items-center gap-1.5">
+            ⚡ Challenges
+            <span id="claimable-badge" class="hidden px-1.5 py-0.2 text-[10px] font-mono font-extrabold bg-clueExact text-white rounded-full">1</span>
+          </button>
+          <button onclick="navigateTo('leaderboard')" data-nav="leaderboard" class="nav-pill tactile-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:bg-iplSurface whitespace-nowrap">
+            🏆 Leaderboard
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="navigateTo('wordle')" data-nav="wordle" class="nav-pill tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-iplCard border border-iplBorder text-slate-200 hover:border-iplSky whitespace-nowrap">🟩 Wordle</button>
+          <button onclick="navigateTo('grid')" data-nav="grid" class="nav-pill tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-iplCard border border-iplBorder text-slate-200 hover:border-iplSky whitespace-nowrap">🔢 3×3 Grid</button>
+          <button onclick="navigateTo('career')" data-nav="career" class="nav-pill tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-iplCard border border-iplBorder text-slate-200 hover:border-iplSky whitespace-nowrap">🛤️ Path</button>
+          <button onclick="navigateTo('trivia')" data-nav="trivia" class="nav-pill tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-iplCard border border-iplBorder text-slate-200 hover:border-iplSky whitespace-nowrap">🧠 Trivia</button>
+          <button onclick="navigateTo('titlerun')" data-nav="titlerun" class="nav-pill tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-iplCard border border-iplBorder text-slate-200 hover:border-iplSky whitespace-nowrap">🎰 Title Run</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main id="app-viewport" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8"></main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-iplBorder bg-iplCanvas mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="text-xs text-slate-400">
+        <span class="font-bold text-white">DUGOUTDLE</span> · Official IPL Midnight Blue & Championship Gold Theme · 2008–2026
+      </div>
+      <div class="text-[11px] font-mono text-slate-400">
+        Clue Legend: <span class="text-green-400 font-bold">■ Exact</span> · <span class="text-amber-400 font-bold">■ Close/Former</span> · <span class="text-slate-400 font-bold">■ Miss</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- GRID PLAYER PICKER MODAL -->
+  <div id="grid-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="ipl-panel rounded-2xl max-w-md w-full p-5 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-widest text-iplSky font-bold">Select IPL Cricketer</span>
+          <h3 id="grid-modal-criteria" class="text-lg font-extrabold text-white mt-0.5">CSK × IPL Champion</h3>
+        </div>
+        <button onclick="closeGridModal()" class="w-8 h-8 rounded-lg bg-iplSurface hover:bg-iplBorder flex items-center justify-center text-slate-300 hover:text-white">✕</button>
+      </div>
+      <input id="grid-search-input" type="text" placeholder="Type player name (e.g., Suresh Raina)..." oninput="renderGridSuggestions(this.value)"
+        class="w-full px-4 py-3 rounded-xl bg-iplCanvas border border-iplBorder text-white placeholder-slate-500 focus:outline-none focus:border-iplSky font-medium text-sm" />
+      <div id="grid-suggestions" class="mt-3 max-h-64 overflow-y-auto space-y-1.5 pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO SYNTHESIZER
+    // =========================================================================
+    class SoundEngine {
+      constructor() { this.enabled = true; this.ctx = null; }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playClick() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(480, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(190, this.ctx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + 0.055);
+      }
+      playSuccess() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const t = this.ctx.currentTime + idx * 0.065;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(t); osc.stop(t + 0.28);
+        });
+      }
+      playError() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(110, this.ctx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.09, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.22);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + 0.23);
+      }
+      playStadiumRoar() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        this.playSuccess();
+        const bufferSize = this.ctx.sampleRate * 1.0;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 820;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.16, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.95);
+        noise.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+        noise.start();
+      }
+    }
+    const sfx = new SoundEngine();
+
+    function toggleSound() {
+      sfx.enabled = !sfx.enabled;
+      document.getElementById('sound-icon-on').classList.toggle('hidden', !sfx.enabled);
+      document.getElementById('sound-icon-off').classList.toggle('hidden', sfx.enabled);
+      if (sfx.enabled) {
+        sfx.playClick();
+        showToast('Broadcast Audio Enabled 🔊', 'sky');
+      }
+    }
+
+    // =========================================================================
+    // 2. CONFETTI CELEBRATION ENGINE
+    // =========================================================================
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#F5A623', '#4F91CD', '#16A34A', '#FFFFFF', '#38BDF8'];
+      const particles = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 5,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: Math.random() * 4 + 3,
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 9
+      }));
+
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 130) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 3. IPL DATABASE WITH SUBTLE TEAM DOT INDICATORS (NON-CLASHING)
+    // =========================================================================
+    const TEAM_META = {
+      CSK: { name: 'Chennai Super Kings', dot: '#FACC15' },
+      MI:  { name: 'Mumbai Indians', dot: '#3B82F6' },
+      RCB: { name: 'Royal Challengers Bengaluru', dot: '#EF4444' },
+      KKR: { name: 'Kolkata Knight Riders', dot: '#A855F7' },
+      SRH: { name: 'Sunrisers Hyderabad', dot: '#F97316' },
+      DC:  { name: 'Delhi Capitals', dot: '#38BDF8' },
+      RR:  { name: 'Rajasthan Royals', dot: '#F472B6' },
+      PBKS:{ name: 'Punjab Kings', dot: '#FB7185' },
+      GT:  { name: 'Gujarat Titans', dot: '#2DD4BF' },
+      LSG: { name: 'Lucknow Super Giants', dot: '#60A5FA' },
+      DCH: { name: 'Deccan Chargers', dot: '#94A3B8' },
+      PWI: { name: 'Pune Warriors India', dot: '#38BDF8' },
+      GL:  { name: 'Gujarat Lions', dot: '#FB923C' },
+      RPS: { name: 'Rising Pune Supergiant', dot: '#E879F9' }
+    };
+
+    function renderTeamPill(code) {
+      const m = TEAM_META[code] || { name: code, dot: '#4F91CD' };
+      return `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-iplCanvas border border-iplBorder text-slate-200 font-mono text-xs font-bold">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${m.dot}"></span>
+          <span>${code}</span>
+        </span>
+      `;
+    }
+
+    const IPL_PLAYERS = [
+      { id: 1, name: 'Virat Kohli', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'RCB', age: 37, debut: 2008, titles: 0, runs: 8004, wickets: 4, captain: true, teams: ['RCB'], path: ['2008–2026: RCB'] },
+      { id: 2, name: 'MS Dhoni', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'CSK', age: 44, debut: 2008, titles: 5, runs: 5243, wickets: 0, captain: true, teams: ['CSK', 'RPS'], path: ['2008–2015: CSK', '2016–2017: RPS', '2018–2026: CSK'] },
+      { id: 3, name: 'Rohit Sharma', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'MI', age: 38, debut: 2008, titles: 6, runs: 6628, wickets: 15, captain: true, teams: ['DCH', 'MI'], path: ['2008–2010: DCH', '2011–2026: MI'] },
+      { id: 4, name: 'Jasprit Bumrah', country: 'India', flag: '🇮🇳', role: 'Bowler', currentTeam: 'MI', age: 32, debut: 2013, titles: 5, runs: 69, wickets: 165, captain: false, teams: ['MI'], path: ['2013–2026: MI'] },
+      { id: 5, name: 'AB de Villiers', country: 'South Africa', flag: '🇿🇦', role: 'WK-Batter', currentTeam: 'RCB', age: 42, debut: 2008, titles: 0, runs: 5162, wickets: 0, captain: false, teams: ['DC', 'RCB'], path: ['2008–2010: DC', '2011–2021: RCB'] },
+      { id: 6, name: 'Suresh Raina', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'CSK', age: 39, debut: 2008, titles: 4, runs: 5528, wickets: 25, captain: true, teams: ['CSK', 'GL'], path: ['2008–2015: CSK', '2016–2017: GL', '2018–2021: CSK'] },
+      { id: 7, name: 'David Warner', country: 'Australia', flag: '🇦🇺', role: 'Batter', currentTeam: 'DC', age: 39, debut: 2009, titles: 1, runs: 6565, wickets: 0, captain: true, teams: ['DC', 'SRH'], path: ['2009–2013: DC', '2014–2021: SRH', '2022–2024: DC'] },
+      { id: 8, name: 'Rashid Khan', country: 'Afghanistan', flag: '🇦🇫', role: 'All-Rounder', currentTeam: 'GT', age: 27, debut: 2017, titles: 1, runs: 545, wickets: 149, captain: true, teams: ['SRH', 'GT'], path: ['2017–2021: SRH', '2022–2026: GT'] },
+      { id: 9, name: 'Sunil Narine', country: 'West Indies', flag: '🌴', role: 'All-Rounder', currentTeam: 'KKR', age: 37, debut: 2012, titles: 3, runs: 1534, wickets: 180, captain: false, teams: ['KKR'], path: ['2012–2026: KKR'] },
+      { id: 10, name: 'Hardik Pandya', country: 'India', flag: '🇮🇳', role: 'All-Rounder', currentTeam: 'MI', age: 32, debut: 2015, titles: 5, runs: 2525, wickets: 64, captain: true, teams: ['MI', 'GT'], path: ['2015–2021: MI', '2022–2023: GT', '2024–2026: MI'] },
+      { id: 11, name: 'Ravindra Jadeja', country: 'India', flag: '🇮🇳', role: 'All-Rounder', currentTeam: 'CSK', age: 37, debut: 2008, titles: 4, runs: 2959, wickets: 160, captain: true, teams: ['RR', 'CSK', 'GL'], path: ['2008–2009: RR', '2012–2015: CSK', '2016–2017: GL', '2018–2026: CSK'] },
+      { id: 12, name: 'KL Rahul', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'DC', age: 33, debut: 2013, titles: 0, runs: 4683, wickets: 0, captain: true, teams: ['RCB', 'SRH', 'PBKS', 'LSG', 'DC'], path: ['2013: RCB', '2014–2015: SRH', '2016: RCB', '2018–2021: PBKS', '2022–2024: LSG', '2025–2026: DC'] },
+      { id: 13, name: 'Suryakumar Yadav', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'MI', age: 35, debut: 2012, titles: 3, runs: 3594, wickets: 0, captain: true, teams: ['MI', 'KKR'], path: ['2012–2013: MI', '2014–2017: KKR', '2018–2026: MI'] },
+      { id: 14, name: 'Yuzvendra Chahal', country: 'India', flag: '🇮🇳', role: 'Bowler', currentTeam: 'PBKS', age: 35, debut: 2013, titles: 0, runs: 37, wickets: 205, captain: false, teams: ['MI', 'RCB', 'RR', 'PBKS'], path: ['2013: MI', '2014–2021: RCB', '2022–2024: RR', '2025–2026: PBKS'] },
+      { id: 15, name: 'Andre Russell', country: 'West Indies', flag: '🌴', role: 'All-Rounder', currentTeam: 'KKR', age: 37, debut: 2012, titles: 2, runs: 2484, wickets: 115, captain: false, teams: ['DC', 'KKR'], path: ['2012–2013: DC', '2014–2026: KKR'] },
+      { id: 16, name: 'Chris Gayle', country: 'West Indies', flag: '🌴', role: 'Batter', currentTeam: 'PBKS', age: 46, debut: 2009, titles: 0, runs: 4965, wickets: 18, captain: false, teams: ['KKR', 'RCB', 'PBKS'], path: ['2009–2010: KKR', '2011–2017: RCB', '2018–2021: PBKS'] },
+      { id: 17, name: 'Lasith Malinga', country: 'Sri Lanka', flag: '🇱🇰', role: 'Bowler', currentTeam: 'MI', age: 42, debut: 2009, titles: 4, runs: 88, wickets: 170, captain: false, teams: ['MI'], path: ['2009–2019: MI'] },
+      { id: 18, name: 'Kieron Pollard', country: 'West Indies', flag: '🌴', role: 'All-Rounder', currentTeam: 'MI', age: 38, debut: 2010, titles: 5, runs: 3412, wickets: 69, captain: true, teams: ['MI'], path: ['2010–2022: MI'] },
+      { id: 19, name: 'Gautam Gambhir', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'DC', age: 44, debut: 2008, titles: 2, runs: 4217, wickets: 0, captain: true, teams: ['DC', 'KKR'], path: ['2008–2010: DC', '2011–2017: KKR', '2018: DC'] },
+      { id: 20, name: 'Shikhar Dhawan', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'PBKS', age: 40, debut: 2008, titles: 1, runs: 6769, wickets: 4, captain: true, teams: ['DC', 'MI', 'DCH', 'SRH', 'PBKS'], path: ['2008: DC', '2009–2010: MI', '2011–2012: DCH', '2013–2018: SRH', '2019–2021: DC', '2022–2024: PBKS'] },
+      { id: 21, name: 'Sanju Samson', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'RR', age: 31, debut: 2013, titles: 0, runs: 4419, wickets: 0, captain: true, teams: ['RR', 'DC'], path: ['2013–2015: RR', '2016–2017: DC', '2018–2026: RR'] },
+      { id: 22, name: 'Rishabh Pant', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'LSG', age: 28, debut: 2016, titles: 0, runs: 3284, wickets: 0, captain: true, teams: ['DC', 'LSG'], path: ['2016–2024: DC', '2025–2026: LSG'] },
+      { id: 23, name: 'Shreyas Iyer', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'PBKS', age: 31, debut: 2015, titles: 1, runs: 3127, wickets: 0, captain: true, teams: ['DC', 'KKR', 'PBKS'], path: ['2015–2021: DC', '2022–2024: KKR', '2025–2026: PBKS'] },
+      { id: 24, name: 'Shubman Gill', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'GT', age: 26, debut: 2018, titles: 1, runs: 3216, wickets: 0, captain: true, teams: ['KKR', 'GT'], path: ['2018–2021: KKR', '2022–2026: GT'] },
+      { id: 25, name: 'Ruturaj Gaikwad', country: 'India', flag: '🇮🇳', role: 'Batter', currentTeam: 'CSK', age: 29, debut: 2020, titles: 2, runs: 2380, wickets: 0, captain: true, teams: ['CSK'], path: ['2020–2026: CSK'] },
+      { id: 26, name: 'Jos Buttler', country: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', role: 'WK-Batter', currentTeam: 'GT', age: 35, debut: 2016, titles: 1, runs: 3582, wickets: 0, captain: false, teams: ['MI', 'RR', 'GT'], path: ['2016–2017: MI', '2018–2024: RR', '2025–2026: GT'] },
+      { id: 27, name: 'Trent Boult', country: 'New Zealand', flag: '🇳🇿', role: 'Bowler', currentTeam: 'MI', age: 36, debut: 2015, titles: 1, runs: 85, wickets: 121, captain: false, teams: ['SRH', 'KKR', 'DC', 'MI', 'RR'], path: ['2015–2016: SRH', '2017: KKR', '2018–2019: DC', '2020–2021: MI', '2022–2024: RR', '2025–2026: MI'] },
+      { id: 28, name: 'Kagiso Rabada', country: 'South Africa', flag: '🇿🇦', role: 'Bowler', currentTeam: 'GT', age: 30, debut: 2017, titles: 0, runs: 206, wickets: 117, captain: false, teams: ['DC', 'PBKS', 'GT'], path: ['2017–2021: DC', '2022–2024: PBKS', '2025–2026: GT'] },
+      { id: 29, name: 'Bhuvneshwar Kumar', country: 'India', flag: '🇮🇳', role: 'Bowler', currentTeam: 'RCB', age: 36, debut: 2011, titles: 1, runs: 306, wickets: 181, captain: true, teams: ['PWI', 'SRH', 'RCB'], path: ['2011–2013: PWI', '2014–2024: SRH', '2025–2026: RCB'] },
+      { id: 30, name: 'Ravichandran Ashwin', country: 'India', flag: '🇮🇳', role: 'All-Rounder', currentTeam: 'CSK', age: 39, debut: 2009, titles: 2, runs: 800, wickets: 180, captain: true, teams: ['CSK', 'RPS', 'PBKS', 'DC', 'RR'], path: ['2009–2015: CSK', '2016: RPS', '2018–2019: PBKS', '2020–2021: DC', '2022–2024: RR', '2025–2026: CSK'] },
+      { id: 31, name: 'Glenn Maxwell', country: 'Australia', flag: '🇦🇺', role: 'All-Rounder', currentTeam: 'PBKS', age: 37, debut: 2012, titles: 1, runs: 2771, wickets: 37, captain: true, teams: ['DC', 'MI', 'PBKS', 'RCB'], path: ['2012: DC', '2013: MI', '2014–2017: PBKS', '2018: DC', '2020: PBKS', '2021–2024: RCB', '2025–2026: PBKS'] },
+      { id: 32, name: 'Faf du Plessis', country: 'South Africa', flag: '🇿🇦', role: 'Batter', currentTeam: 'DC', age: 41, debut: 2012, titles: 2, runs: 4571, wickets: 0, captain: true, teams: ['CSK', 'RPS', 'RCB', 'DC'], path: ['2012–2015: CSK', '2016–2017: RPS', '2018–2021: CSK', '2022–2024: RCB', '2025–2026: DC'] },
+      { id: 33, name: 'Shane Watson', country: 'Australia', flag: '🇦🇺', role: 'All-Rounder', currentTeam: 'CSK', age: 44, debut: 2008, titles: 2, runs: 3874, wickets: 92, captain: true, teams: ['RR', 'RCB', 'CSK'], path: ['2008–2015: RR', '2016–2017: RCB', '2018–2020: CSK'] },
+      { id: 34, name: 'Dwayne Bravo', country: 'West Indies', flag: '🌴', role: 'All-Rounder', currentTeam: 'CSK', age: 42, debut: 2008, titles: 3, runs: 1560, wickets: 183, captain: false, teams: ['MI', 'CSK', 'GL'], path: ['2008–2010: MI', '2011–2015: CSK', '2016–2017: GL', '2018–2022: CSK'] },
+      { id: 35, name: 'Ben Stokes', country: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', role: 'All-Rounder', currentTeam: 'CSK', age: 34, debut: 2017, titles: 1, runs: 935, wickets: 28, captain: false, teams: ['RPS', 'RR', 'CSK'], path: ['2017: RPS', '2018–2021: RR', '2023: CSK'] },
+      { id: 36, name: 'Pat Cummins', country: 'Australia', flag: '🇦🇺', role: 'Bowler', currentTeam: 'SRH', age: 32, debut: 2014, titles: 1, runs: 515, wickets: 63, captain: true, teams: ['KKR', 'DC', 'SRH'], path: ['2014–2015: KKR', '2017: DC', '2020–2022: KKR', '2024–2026: SRH'] },
+      { id: 37, name: 'Travis Head', country: 'Australia', flag: '🇦🇺', role: 'Batter', currentTeam: 'SRH', age: 32, debut: 2016, titles: 0, runs: 772, wickets: 2, captain: false, teams: ['RCB', 'SRH'], path: ['2016–2017: RCB', '2024–2026: SRH'] },
+      { id: 38, name: 'Heinrich Klaasen', country: 'South Africa', flag: '🇿🇦', role: 'WK-Batter', currentTeam: 'SRH', age: 34, debut: 2018, titles: 0, runs: 993, wickets: 0, captain: false, teams: ['RR', 'RCB', 'SRH'], path: ['2018: RR', '2019: RCB', '2023–2026: SRH'] },
+      { id: 39, name: 'Nicholas Pooran', country: 'West Indies', flag: '🌴', role: 'WK-Batter', currentTeam: 'LSG', age: 30, debut: 2019, titles: 0, runs: 1769, wickets: 0, captain: true, teams: ['PBKS', 'SRH', 'LSG'], path: ['2019–2021: PBKS', '2022: SRH', '2023–2026: LSG'] },
+      { id: 40, name: 'Axar Patel', country: 'India', flag: '🇮🇳', role: 'All-Rounder', currentTeam: 'DC', age: 32, debut: 2014, titles: 0, runs: 1653, wickets: 123, captain: true, teams: ['PBKS', 'DC'], path: ['2014–2018: PBKS', '2019–2026: DC'] },
+      { id: 41, name: 'Kuldeep Yadav', country: 'India', flag: '🇮🇳', role: 'Bowler', currentTeam: 'DC', age: 31, debut: 2016, titles: 0, runs: 183, wickets: 87, captain: false, teams: ['KKR', 'DC'], path: ['2016–2021: KKR', '2022–2026: DC'] },
+      { id: 42, name: 'Mohammed Shami', country: 'India', flag: '🇮🇳', role: 'Bowler', currentTeam: 'SRH', age: 35, debut: 2013, titles: 1, runs: 74, wickets: 127, captain: false, teams: ['KKR', 'DC', 'PBKS', 'GT', 'SRH'], path: ['2013: KKR', '2014–2018: DC', '2019–2021: PBKS', '2022–2024: GT', '2025–2026: SRH'] },
+      { id: 43, name: 'Ambati Rayudu', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'CSK', age: 40, debut: 2010, titles: 6, runs: 4348, wickets: 0, captain: false, teams: ['MI', 'CSK'], path: ['2010–2017: MI', '2018–2023: CSK'] },
+      { id: 44, name: 'Dinesh Karthik', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'RCB', age: 40, debut: 2008, titles: 1, runs: 4842, wickets: 0, captain: true, teams: ['DC', 'PBKS', 'MI', 'RCB', 'GL', 'KKR'], path: ['2008–2010: DC', '2011: PBKS', '2012–2013: MI', '2014: DC', '2015: RCB', '2016–2017: GL', '2018–2021: KKR', '2022–2024: RCB'] },
+      { id: 45, name: 'Robin Uthappa', country: 'India', flag: '🇮🇳', role: 'WK-Batter', currentTeam: 'CSK', age: 40, debut: 2008, titles: 2, runs: 4952, wickets: 0, captain: false, teams: ['MI', 'RCB', 'PWI', 'KKR', 'RR', 'CSK'], path: ['2008: MI', '2009–2010: RCB', '2011–2013: PWI', '2014–2019: KKR', '2020: RR', '2021–2022: CSK'] }
+    ];
+
+    // =========================================================================
+    // 4. STATE, PROGRESSION & IST COUNTDOWN
+    // =========================================================================
+    const DAY_SEED = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+
+    const DEFAULT_STATE = {
+      xp: 340,
+      dp: 1250,
+      coins: 420,
+      streak: 5,
+      dailyCompleted: { wordle: false, grid: false, career: false, trivia: false },
+      challenges: [
+        { id: 'c1', title: 'Powerplay Opener', desc: 'Complete today’s Daily Dugout Trivia', target: 1, progress: 0, rewardDP: 120, rewardCoins: 40, claimed: false },
+        { id: 'c2', title: 'Boundary Hitter', desc: 'Fill 3 valid squares in IPL 3×3 Grid', target: 3, progress: 0, rewardDP: 150, rewardCoins: 50, claimed: false },
+        { id: 'c3', title: 'Mystery Scout', desc: 'Win 1 round of IPL Player Wordle', target: 1, progress: 0, rewardDP: 200, rewardCoins: 75, claimed: false },
+        { id: 'c4', title: 'Franchise Historian', desc: 'Solve a Franchise Path career timeline', target: 1, progress: 0, rewardDP: 150, rewardCoins: 50, claimed: false }
+      ]
+    };
+
+    let userState = JSON.parse(localStorage.getItem('dugoutdle_ipl_v2')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+    function saveState() {
+      localStorage.setItem('dugoutdle_ipl_v2', JSON.stringify(userState));
+      updateHUD();
+    }
+
+    function addRewards(xpAmt, dpAmt, coinAmt) {
+      userState.xp += xpAmt;
+      userState.dp += dpAmt;
+      userState.coins += coinAmt;
+      saveState();
+    }
+
+    function advanceChallenge(id, amount = 1) {
+      const ch = userState.challenges.find(c => c.id === id);
+      if (ch && !ch.claimed) {
+        ch.progress = Math.min(ch.target, ch.progress + amount);
+        saveState();
+      }
+    }
+
+    function claimChallenge(id) {
+      const ch = userState.challenges.find(c => c.id === id);
+      if (!ch || ch.claimed || ch.progress < ch.target) return;
+      ch.claimed = true;
+      addRewards(100, ch.rewardDP, ch.rewardCoins);
+      sfx.playStadiumRoar();
+      launchConfetti();
+      showToast(`Quest Claimed! +${ch.rewardDP} DP & +${ch.rewardCoins} 🪙`, 'gold');
+      renderCurrentView();
+    }
+
+    function markDailyComplete(modeKey) {
+      if (!userState.dailyCompleted[modeKey]) {
+        userState.dailyCompleted[modeKey] = true;
+        const doneCount = Object.values(userState.dailyCompleted).filter(Boolean).length;
+        if (doneCount === 4) {
+          addRewards(250, 500, 150);
+          showToast('🏆 DAILY SWEEP COMPLETE! +500 DP & +150 🪙 Bonus!', 'gold');
+        }
+        saveState();
+      }
+    }
+
+    function updateHUD() {
+      const level = Math.floor(userState.xp / 500) + 4;
+      const titles = ['Net Bowler', 'Uncapped Prospect', 'Impact Sub', 'Powerplay Pro', 'Death-Over Specialist', 'Orange Cap Contender', 'IPL Hall of Famer'];
+      const title = titles[Math.min(titles.length - 1, level - 1)];
+      const currentLevelXP = userState.xp % 500;
+
+      document.getElementById('hud-level-title').textContent = `Lv.${level} · ${title}`;
+      document.getElementById('hud-xp-text').textContent = `${currentLevelXP}/500`;
+      document.getElementById('hud-xp-bar').style.width = `${(currentLevelXP / 500) * 100}%`;
+      document.getElementById('hud-streak').textContent = `${userState.streak}d`;
+      document.getElementById('hud-dp').textContent = userState.dp.toLocaleString();
+      document.getElementById('hud-coins').textContent = userState.coins.toLocaleString();
+
+      const keys = ['wordle', 'grid', 'career', 'trivia'];
+      const doneCount = keys.filter(k => userState.dailyCompleted[k]).length;
+      document.getElementById('sweep-count').textContent = `${doneCount}/4`;
+      const dotsEl = document.getElementById('sweep-dots');
+      if (dotsEl) {
+        dotsEl.innerHTML = keys.map(k =>
+          userState.dailyCompleted[k]
+            ? `<span class="w-3.5 h-2 rounded-sm bg-iplGold"></span>`
+            : `<span class="w-3.5 h-2 rounded-sm bg-iplCanvas border border-iplBorder"></span>`
+        ).join('');
+      }
+
+      const claimableCount = userState.challenges.filter(c => c.progress >= c.target && !c.claimed).length;
+      const badge = document.getElementById('claimable-badge');
+      if (claimableCount > 0) {
+        badge.textContent = claimableCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateISTCountdown() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const istNow = new Date(utcMs + 5.5 * 3600000);
+      const istMidnight = new Date(istNow);
+      istMidnight.setHours(24, 0, 0, 0);
+      const diff = Math.max(0, istMidnight - istNow);
+      const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      const el = document.getElementById('ist-countdown');
+      if (el) el.textContent = `${h}:${m}:${s}`;
+    }
+    setInterval(updateISTCountdown, 1000);
+
+    function showToast(msg, tone = 'sky') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const borderMap = {
+        sky: 'border-iplSky text-white bg-iplCard',
+        gold: 'border-iplGold text-amber-200 bg-iplCard',
+        exact: 'border-green-500 text-green-200 bg-iplCard',
+        wrong: 'border-red-500 text-red-200 bg-iplCard'
+      };
+      el.className = `px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 animate-pop ${borderMap[tone] || borderMap.sky}`;
+      el.innerHTML = `<span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 5. ROUTER
+    // =========================================================================
+    let currentView = 'hub';
+
+    function navigateTo(view) {
+      sfx.playClick();
+      currentView = view;
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        const isMatch = btn.dataset.nav === view;
+        if (['hub', 'challenges', 'leaderboard'].includes(btn.dataset.nav)) {
+          btn.className = isMatch
+            ? 'nav-pill tactile-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-iplGold text-slate-950 shadow-sm whitespace-nowrap flex items-center gap-1.5'
+            : 'nav-pill tactile-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:bg-iplSurface whitespace-nowrap flex items-center gap-1.5';
+        } else {
+          btn.classList.toggle('border-iplGold', isMatch);
+          btn.classList.toggle('text-iplGold', isMatch);
+        }
+      });
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCurrentView() {
+      const vp = document.getElementById('app-viewport');
+      switch (currentView) {
+        case 'hub': vp.innerHTML = renderHubView(); break;
+        case 'wordle': vp.innerHTML = renderWordleView(); break;
+        case 'grid': vp.innerHTML = renderGridView(); break;
+        case 'career': vp.innerHTML = renderCareerView(); break;
+        case 'trivia': vp.innerHTML = renderTriviaView(); break;
+        case 'titlerun': vp.innerHTML = renderTitleRunView(); break;
+        case 'challenges': vp.innerHTML = renderChallengesView(); break;
+        case 'leaderboard': vp.innerHTML = renderLeaderboardView(); break;
+      }
+    }
+
+    // =========================================================================
+    // 6. HUB & DAILIES DASHBOARD (PADDOCKDLE STRUCTURE + IPL BROADCAST PALETTE)
+    // =========================================================================
+    function renderHubView() {
+      const doneCount = Object.values(userState.dailyCompleted).filter(Boolean).length;
+      const cards = [
+        {
+          id: 'wordle',
+          tag: 'DAILY #142',
+          title: 'IPL Player Wordle',
+          desc: 'Guess the mystery IPL cricketer in 6 tries using Nation, Role, Franchise, Age, Debut & Titles.',
+          icon: '🟩',
+          done: userState.dailyCompleted.wordle,
+          reward: '+150 DP'
+        },
+        {
+          id: 'grid',
+          tag: 'DAILY #142',
+          title: 'IPL 3×3 Grid',
+          desc: 'Fill all 9 cells with unique IPL stars matching intersecting franchises & career milestones.',
+          icon: '🔢',
+          done: userState.dailyCompleted.grid,
+          reward: '+200 DP'
+        },
+        {
+          id: 'career',
+          tag: 'DAILY #142',
+          title: 'Franchise Path',
+          desc: 'Identify the player from their chronological IPL team transfers (2008–2026) one stint at a time.',
+          icon: '🛤️',
+          done: userState.dailyCompleted.career,
+          reward: '+150 DP'
+        },
+        {
+          id: 'trivia',
+          tag: 'DAILY #142',
+          title: 'Daily Dugout Trivia',
+          desc: '10 multiple-choice IPL questions with streak multipliers and historical match archives.',
+          icon: '🧠',
+          done: userState.dailyCompleted.trivia,
+          reward: '+180 DP'
+        }
+      ];
+
+      return `
+        <div class="space-y-8 animate-pop">
+          <!-- Hero Broadcast Banner -->
+          <div class="rounded-3xl ipl-panel bg-gradient-to-r from-iplRoyal/70 via-iplCard to-iplCard p-6 sm:p-8 relative overflow-hidden">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="max-w-2xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-iplCanvas border border-iplSky/40 text-iplSky text-xs font-mono font-bold mb-3">
+                  <span>🏏 INDIAN PREMIER LEAGUE · MATCHDAY #142</span>
+                </div>
+                <h1 class="font-display text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+                  Your daily <span class="text-iplGold">IPL</span> challenge.
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base mt-2.5 leading-relaxed">
+                  Five daily IPL trivia & strategy modes built in an official midnight-blue broadcast arena. Complete all 4 Dailies before midnight IST to claim the <span class="text-iplGold font-bold">+500 DP Daily Sweep Bonus</span>.
+                </p>
+                <div class="mt-5 flex flex-wrap items-center gap-3">
+                  <button onclick="navigateTo('wordle')" class="tactile-btn px-5 py-3 rounded-xl bg-iplGold text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg">
+                    Play Today's Wordle →
+                  </button>
+                  <button onclick="navigateTo('titlerun')" class="tactile-btn px-5 py-3 rounded-xl bg-iplSurface border border-iplSky/40 text-white font-bold text-xs sm:text-sm hover:border-iplSky">
+                    🎰 Launch Title Run
+                  </button>
+                </div>
+              </div>
+
+              <!-- Daily Sweep Progress Box -->
+              <div class="bg-iplCanvas border border-iplBorder rounded-2xl p-5 min-w-[260px]">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold">Daily Sweep</span>
+                  <span class="font-mono text-sm font-extrabold text-iplGold">${doneCount} / 4</span>
+                </div>
+                <div class="w-full h-2.5 bg-iplCard rounded-full overflow-hidden mb-3.5 border border-iplBorder">
+                  <div class="h-full bg-gradient-to-r from-iplSky to-iplGold transition-all duration-500" style="width: ${(doneCount / 4) * 100}%"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="flex items-center gap-1.5 ${userState.dailyCompleted.wordle ? 'text-green-400 font-bold' : 'text-slate-400'}">
+                    <span>${userState.dailyCompleted.wordle ? '✅' : '⬜'}</span> Wordle
+                  </div>
+                  <div class="flex items-center gap-1.5 ${userState.dailyCompleted.grid ? 'text-green-400 font-bold' : 'text-slate-400'}">
+                    <span>${userState.dailyCompleted.grid ? '✅' : '⬜'}</span> 3×3 Grid
+                  </div>
+                  <div class="flex items-center gap-1.5 ${userState.dailyCompleted.career ? 'text-green-400 font-bold' : 'text-slate-400'}">
+                    <span>${userState.dailyCompleted.career ? '✅' : '⬜'}</span> Path
+                  </div>
+                  <div class="flex items-center gap-1.5 ${userState.dailyCompleted.trivia ? 'text-green-400 font-bold' : 'text-slate-400'}">
+                    <span>${userState.dailyCompleted.trivia ? '✅' : '⬜'}</span> Trivia
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Daily Puzzle Modes -->
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white">Today's Dailies</h2>
+              <span class="text-xs font-mono text-iplSky">Resets at 00:00 IST</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              ${cards.map(c => `
+                <div onclick="navigateTo('${c.id}')" class="cursor-pointer rounded-2xl ipl-panel p-6 tactile-card flex flex-col justify-between group">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                      <span class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-iplCanvas border border-iplBorder text-iplSky">
+                        ${c.tag}
+                      </span>
+                      ${c.done
+                        ? `<span class="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-green-600/20 text-green-400 border border-green-500/40">✓ COMPLETED</span>`
+                        : `<span class="text-xs font-mono font-bold text-iplGold">${c.reward}</span>`
+                      }
+                    </div>
+                    <div class="flex items-start gap-4">
+                      <div class="w-13 h-13 p-3 rounded-2xl bg-iplCanvas border border-iplBorder flex items-center justify-center text-2xl shrink-0 group-hover:border-iplSky transition-colors">
+                        ${c.icon}
+                      </div>
+                      <div>
+                        <h3 class="font-display text-xl font-black text-white group-hover:text-iplGold transition-colors">
+                          ${c.title}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+                          ${c.desc}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-5 pt-4 border-t border-iplBorder/70 flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-400">Daily + Infinite Modes</span>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-iplSky group-hover:text-iplGold transition-colors">
+                      Play →
+                    </span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- More Ways to Play + Featured Title Run -->
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white mb-4">More Ways to Play</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <button onclick="setWordleMode('infinite'); navigateTo('wordle');" class="tactile-card ipl-panel rounded-2xl p-5 text-left">
+                <div class="text-2xl mb-2">♾️</div>
+                <div class="font-bold text-base text-white">Wordle Infinite</div>
+                <p class="text-xs text-slate-400 mt-1">Unlimited random IPL stars back-to-back.</p>
+              </button>
+              <button onclick="setCareerMode('infinite'); navigateTo('career');" class="tactile-card ipl-panel rounded-2xl p-5 text-left">
+                <div class="text-2xl mb-2">🗺️</div>
+                <div class="font-bold text-base text-white">Path Infinite</div>
+                <p class="text-xs text-slate-400 mt-1">Practice multi-franchise IPL timelines.</p>
+              </button>
+              <button onclick="setCareerMode('rush'); navigateTo('career');" class="tactile-card ipl-panel rounded-2xl p-5 text-left">
+                <div class="text-2xl mb-2">⚡</div>
+                <div class="font-bold text-base text-white">60s Career Rush</div>
+                <p class="text-xs text-slate-400 mt-1">Beat the 60-second clock on rapid transfers.</p>
+              </button>
+              <button onclick="navigateTo('titlerun')" class="tactile-card ipl-panel border-iplGold/60 rounded-2xl p-5 text-left bg-gradient-to-br from-iplRoyal/40 to-iplCard">
+                <div class="text-2xl mb-2">🎰</div>
+                <div class="font-bold text-base text-iplGold">Title Run Draft</div>
+                <p class="text-xs text-slate-300 mt-1">Spin era reels & simulate an IPL season.</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. MODE 1: IPL PLAYER WORDLE (STRICT NON-CONFUSING CLUE PALETTE)
+    // =========================================================================
+    const wordleState = {
+      mode: 'daily',
+      target: IPL_PLAYERS[(DAY_SEED * 7) % IPL_PLAYERS.length],
+      guesses: [],
+      status: 'playing',
+      query: ''
+    };
+
+    function setWordleMode(mode) {
+      sfx.playClick();
+      wordleState.mode = mode;
+      wordleState.guesses = [];
+      wordleState.status = 'playing';
+      wordleState.query = '';
+      wordleState.target = mode === 'daily'
+        ? IPL_PLAYERS[(DAY_SEED * 7) % IPL_PLAYERS.length]
+        : IPL_PLAYERS[Math.floor(Math.random() * IPL_PLAYERS.length)];
+      renderCurrentView();
+    }
+
+    function submitWordleGuess(playerId) {
+      if (wordleState.status !== 'playing') return;
+      const player = IPL_PLAYERS.find(p => p.id === playerId);
+      if (!player || wordleState.guesses.some(g => g.id === player.id)) return;
+
+      wordleState.guesses.push(player);
+      wordleState.query = '';
+
+      if (player.id === wordleState.target.id) {
+        wordleState.status = 'won';
+        sfx.playStadiumRoar();
+        launchConfetti();
+        addRewards(120, 150, 50);
+        advanceChallenge('c3', 1);
+        if (wordleState.mode === 'daily') markDailyComplete('wordle');
+        showToast(`BRILLIANT! You found ${player.name}! +150 DP`, 'exact');
+      } else if (wordleState.guesses.length >= 6) {
+        wordleState.status = 'lost';
+        sfx.playError();
+        showToast(`Innings Over! Answer: ${wordleState.target.name}`, 'wrong');
+      } else {
+        sfx.playClick();
+      }
+      renderCurrentView();
+    }
+
+    function filterWordleDropdown(val) {
+      wordleState.query = val;
+      const list = document.getElementById('wordle-dropdown');
+      if (!list) return;
+      if (!val.trim()) {
+        list.innerHTML = '';
+        list.classList.add('hidden');
+        return;
+      }
+      const matches = IPL_PLAYERS.filter(p =>
+        p.name.toLowerCase().includes(val.toLowerCase()) &&
+        !wordleState.guesses.some(g => g.id === p.id)
+      ).slice(0, 7);
+
+      if (matches.length === 0) {
+        list.innerHTML = `<div class="p-3 text-xs text-slate-400">No matching IPL players found.</div>`;
+      } else {
+        list.innerHTML = matches.map(p => `
+          <button onclick="submitWordleGuess(${p.id})" class="w-full px-4 py-2.5 flex items-center justify-between hover:bg-iplSurface text-left transition-colors border-b border-iplBorder/60 last:border-0">
+            <div class="flex items-center gap-2.5">
+              <span class="text-base">${p.flag}</span>
+              <span class="font-bold text-sm text-white">${p.name}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400">${p.role}</span>
+              ${renderTeamPill(p.currentTeam)}
+            </div>
+          </button>
+        `).join('');
+      }
+      list.classList.remove('hidden');
+    }
+
+    function shareWordleResult() {
+      const t = wordleState.target;
+      const rows = wordleState.guesses.map(g => {
+        const c1 = g.country === t.country ? '🟩' : '⬛';
+        const c2 = g.role === t.role ? '🟩' : '⬛';
+        const c3 = g.currentTeam === t.currentTeam ? '🟩' : (g.teams.includes(t.currentTeam) ? '🟨' : '⬛');
+        const c4 = g.age === t.age ? '🟩' : (Math.abs(g.age - t.age) <= 2 ? '🟨' : '⬛');
+        const c5 = g.debut === t.debut ? '🟩' : (Math.abs(g.debut - t.debut) <= 2 ? '🟨' : '⬛');
+        const c6 = g.titles === t.titles ? '🟩' : (Math.abs(g.titles - t.titles) === 1 ? '🟨' : '⬛');
+        return `${c1}${c2}${c3}${c4}${c5}${c6}`;
+      }).join('\n');
+      const text = `DUGOUTDLE · IPL Wordle (${wordleState.mode.toUpperCase()}) ${wordleState.status === 'won' ? wordleState.guesses.length : 'X'}/6\n\n${rows}\n\nPlay at DugoutDle!`;
+      navigator.clipboard?.writeText(text);
+      sfx.playSuccess();
+      showToast('Scorecard copied to clipboard! 📋', 'sky');
+    }
+
+    function renderWordleView() {
+      const t = wordleState.target;
+      return `
+        <div class="max-w-4xl mx-auto space-y-5 animate-pop">
+          <!-- Header & Mode Toggle -->
+          <div class="ipl-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🟩</span>
+                <h2 class="font-display text-2xl sm:text-3xl font-black text-white">IPL Player Wordle</h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Deduce the mystery IPL player in 6 guesses.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-iplCanvas p-1.5 rounded-xl border border-iplBorder">
+              <button onclick="setWordleMode('daily')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${wordleState.mode === 'daily' ? 'bg-iplGold text-slate-950' : 'text-slate-400 hover:text-white'}">
+                Daily #142
+              </button>
+              <button onclick="setWordleMode('infinite')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${wordleState.mode === 'infinite' ? 'bg-iplSky text-slate-950' : 'text-slate-400 hover:text-white'}">
+                ♾️ Infinite
+              </button>
+            </div>
+          </div>
+
+          <!-- Crystal-Clear Clue Color Legend -->
+          <div class="ipl-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span class="font-mono uppercase tracking-wider text-slate-400 font-bold">Clue Key:</span>
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="flex items-center gap-1.5 font-bold text-white">
+                <span class="w-3.5 h-3.5 rounded bg-clueExact inline-block"></span> Exact Match
+              </span>
+              <span class="flex items-center gap-1.5 font-bold text-white">
+                <span class="w-3.5 h-3.5 rounded bg-clueClose inline-block"></span> Former Team / Within ±2 Yrs or ±1 Title
+              </span>
+              <span class="flex items-center gap-1.5 font-bold text-slate-300">
+                <span class="w-3.5 h-3.5 rounded bg-clueMiss inline-block"></span> No Match
+              </span>
+            </div>
+          </div>
+
+          <!-- Search Input or Game End Banner -->
+          ${wordleState.status === 'playing' ? `
+            <div class="relative z-20">
+              <div class="ipl-panel rounded-2xl p-2 flex items-center gap-2 focus-within:border-iplSky">
+                <span class="pl-3 text-iplSky">🔍</span>
+                <input type="text" value="${wordleState.query}" oninput="filterWordleDropdown(this.value)"
+                  placeholder="Type an IPL cricketer's name (Attempt ${wordleState.guesses.length + 1} of 6)..."
+                  class="w-full bg-transparent py-2.5 px-2 text-sm sm:text-base text-white placeholder-slate-500 focus:outline-none font-medium" />
+              </div>
+              <div id="wordle-dropdown" class="hidden absolute left-0 right-0 mt-2 ipl-panel rounded-2xl overflow-hidden shadow-2xl"></div>
+            </div>
+          ` : `
+            <div class="ipl-panel rounded-2xl p-6 border-2 ${wordleState.status === 'won' ? 'border-clueExact' : 'border-clueWrong'} flex flex-col sm:flex-row items-center justify-between gap-4 animate-pop">
+              <div>
+                <div class="text-xs font-mono uppercase tracking-widest font-bold ${wordleState.status === 'won' ? 'text-green-400' : 'text-red-400'}">
+                  ${wordleState.status === 'won' ? `🏆 Solved in ${wordleState.guesses.length}/6 Guesses!` : '💔 Out of Guesses'}
+                </div>
+                <h3 class="text-2xl font-black text-white mt-1 flex items-center gap-2">
+                  <span>${t.flag} ${t.name}</span>
+                  ${renderTeamPill(t.currentTeam)}
+                </h3>
+                <p class="text-xs text-slate-300 mt-1">IPL Career: <span class="font-mono font-bold text-white">${t.runs} Runs</span> · <span class="font-mono font-bold text-white">${t.wickets} Wickets</span></p>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <button onclick="shareWordleResult()" class="tactile-btn px-4 py-2.5 rounded-xl bg-iplSurface border border-iplBorder text-white text-xs font-bold hover:border-iplSky">
+                  📋 Share Result
+                </button>
+                <button onclick="setWordleMode('infinite')" class="tactile-btn px-4 py-2.5 rounded-xl bg-iplGold text-slate-950 text-xs font-black">
+                  Play Infinite →
+                </button>
+              </div>
+            </div>
+          `}
+
+          <!-- Guesses Attribute Grid -->
+          <div class="overflow-x-auto pb-2">
+            <div class="min-w-[680px] space-y-2.5">
+              <div class="grid grid-cols-7 gap-2 px-2 text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold text-center">
+                <div class="text-left pl-2">Player</div>
+                <div>Nation</div>
+                <div>Role</div>
+                <div>Team</div>
+                <div>Age</div>
+                <div>Debut</div>
+                <div>IPL Titles</div>
+              </div>
+
+              ${wordleState.guesses.length === 0 ? `
+                <div class="ipl-panel rounded-2xl p-10 text-center border-dashed">
+                  <div class="text-3xl mb-2">🏏</div>
+                  <p class="text-sm text-slate-400">Search and select any IPL star above to reveal your first set of clues.</p>
+                </div>
+              ` : wordleState.guesses.map(g => {
+                const natClass = g.country === t.country ? 'tile-exact' : 'tile-miss';
+                const roleClass = g.role === t.role ? 'tile-exact' : 'tile-miss';
+
+                const teamExact = g.currentTeam === t.currentTeam;
+                const teamPartial = !teamExact && g.teams.includes(t.currentTeam);
+                const teamClass = teamExact ? 'tile-exact' : (teamPartial ? 'tile-close' : 'tile-miss');
+
+                const ageDiff = t.age - g.age;
+                const ageClass = ageDiff === 0 ? 'tile-exact' : (Math.abs(ageDiff) <= 2 ? 'tile-close' : 'tile-miss');
+                const ageArrow = ageDiff === 0 ? '' : (ageDiff > 0 ? ' ↑' : ' ↓');
+
+                const debDiff = t.debut - g.debut;
+                const debClass = debDiff === 0 ? 'tile-exact' : (Math.abs(debDiff) <= 2 ? 'tile-close' : 'tile-miss');
+                const debArrow = debDiff === 0 ? '' : (debDiff > 0 ? ' ↑' : ' ↓');
+
+                const titDiff = t.titles - g.titles;
+                const titClass = titDiff === 0 ? 'tile-exact' : (Math.abs(titDiff) === 1 ? 'tile-close' : 'tile-miss');
+                const titArrow = titDiff === 0 ? '' : (titDiff > 0 ? ' ↑' : ' ↓');
+
+                return `
+                  <div class="grid grid-cols-7 gap-2 items-stretch animate-flip-in">
+                    <div class="ipl-panel rounded-xl p-3 flex items-center font-bold text-xs sm:text-sm text-white">
+                      ${g.name}
+                    </div>
+                    <div class="rounded-xl p-3 flex flex-col items-center justify-center text-center ${natClass}">
+                      <span class="text-lg leading-none">${g.flag}</span>
+                      <span class="text-[10px] font-bold mt-1">${g.country}</span>
+                    </div>
+                    <div class="rounded-xl p-3 flex items-center justify-center text-center text-xs font-extrabold ${roleClass}">
+                      ${g.role}
+                    </div>
+                    <div class="rounded-xl p-3 flex items-center justify-center text-center font-mono text-xs sm:text-sm font-black ${teamClass}">
+                      ${g.currentTeam}
+                    </div>
+                    <div class="rounded-xl p-3 flex items-center justify-center text-center font-mono text-xs sm:text-sm font-black ${ageClass}">
+                      ${g.age}${ageArrow}
+                    </div>
+                    <div class="rounded-xl p-3 flex items-center justify-center text-center font-mono text-xs sm:text-sm font-black ${debClass}">
+                      ${g.debut}${debArrow}
+                    </div>
+                    <div class="rounded-xl p-3 flex items-center justify-center text-center font-mono text-xs sm:text-sm font-black ${titClass}">
+                      ${g.titles}🏆${titArrow}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. MODE 2: IPL 3x3 IMMACULATE GRID
+    // =========================================================================
+    const GRID_PRESETS = [
+      {
+        rows: [
+          { label: 'Played for CSK', test: p => p.teams.includes('CSK') },
+          { label: 'Played for MI', test: p => p.teams.includes('MI') },
+          { label: 'Played for RCB', test: p => p.teams.includes('RCB') }
+        ],
+        cols: [
+          { label: 'Overseas Star', test: p => p.country !== 'India' },
+          { label: 'IPL Captain', test: p => p.captain },
+          { label: 'IPL Champion', test: p => p.titles > 0 }
+        ]
+      },
+      {
+        rows: [
+          { label: 'Played for KKR', test: p => p.teams.includes('KKR') },
+          { label: 'Played for DC', test: p => p.teams.includes('DC') },
+          { label: 'Played for SRH', test: p => p.teams.includes('SRH') }
+        ],
+        cols: [
+          { label: 'India Cap 🇮🇳', test: p => p.country === 'India' },
+          { label: '3000+ IPL Runs', test: p => p.runs >= 3000 },
+          { label: '100+ IPL Wickets', test: p => p.wickets >= 100 }
+        ]
+      },
+      {
+        rows: [
+          { label: 'Played for RR', test: p => p.teams.includes('RR') },
+          { label: 'Played for PBKS', test: p => p.teams.includes('PBKS') },
+          { label: 'Played for GT / GL', test: p => p.teams.includes('GT') || p.teams.includes('GL') }
+        ],
+        cols: [
+          { label: 'IPL Champion', test: p => p.titles > 0 },
+          { label: 'WK-Batter', test: p => p.role === 'WK-Batter' },
+          { label: 'All-Rounder / Bowler', test: p => p.role === 'All-Rounder' || p.role === 'Bowler' }
+        ]
+      }
+    ];
+
+    const gridState = {
+      mode: 'daily',
+      presetIdx: DAY_SEED % GRID_PRESETS.length,
+      cells: Array(9).fill(null),
+      lives: 3,
+      activeCell: null,
+      revealed: false
+    };
+
+    function setGridMode(mode) {
+      sfx.playClick();
+      gridState.mode = mode;
+      gridState.cells = Array(9).fill(null);
+      gridState.lives = 3;
+      gridState.revealed = false;
+      gridState.presetIdx = mode === 'daily'
+        ? (DAY_SEED % GRID_PRESETS.length)
+        : (gridState.presetIdx + 1) % GRID_PRESETS.length;
+      renderCurrentView();
+    }
+
+    function openGridModal(cellIdx) {
+      if (gridState.cells[cellIdx] || gridState.lives <= 0 || gridState.revealed) return;
+      sfx.playClick();
+      gridState.activeCell = cellIdx;
+      const r = Math.floor(cellIdx / 3);
+      const c = cellIdx % 3;
+      const preset = GRID_PRESETS[gridState.presetIdx];
+      document.getElementById('grid-modal-criteria').textContent = `${preset.rows[r].label} × ${preset.cols[c].label}`;
+      const input = document.getElementById('grid-search-input');
+      input.value = '';
+      renderGridSuggestions('');
+      const modal = document.getElementById('grid-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeGridModal() {
+      const modal = document.getElementById('grid-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      gridState.activeCell = null;
+    }
+
+    function renderGridSuggestions(q) {
+      const usedIds = gridState.cells.filter(Boolean).map(c => c.player.id);
+      const list = IPL_PLAYERS.filter(p =>
+        !usedIds.includes(p.id) &&
+        p.name.toLowerCase().includes(q.toLowerCase())
+      ).slice(0, 10);
+
+      document.getElementById('grid-suggestions').innerHTML = list.map(p => `
+        <button onclick="selectGridPlayer(${p.id})" class="w-full px-3.5 py-2.5 rounded-xl bg-iplCanvas hover:bg-iplSurface border border-iplBorder flex items-center justify-between text-left transition-all">
+          <div class="flex items-center gap-2">
+            <span>${p.flag}</span>
+            <span class="font-bold text-sm text-white">${p.name}</span>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400">${p.teams.join(' · ')}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectGridPlayer(playerId) {
+      const idx = gridState.activeCell;
+      if (idx === null) return;
+      const player = IPL_PLAYERS.find(p => p.id === playerId);
+      const r = Math.floor(idx / 3);
+      const c = idx % 3;
+      const preset = GRID_PRESETS[gridState.presetIdx];
+      const valid = preset.rows[r].test(player) && preset.cols[c].test(player);
+
+      closeGridModal();
+
+      if (valid) {
+        const rarity = Math.max(4, Math.min(48, Math.floor((player.id * 13) % 44) + 5));
+        gridState.cells[idx] = { player, rarity };
+        sfx.playSuccess();
+        advanceChallenge('c2', 1);
+        const filled = gridState.cells.filter(Boolean).length;
+        showToast(`✅ ${player.name} matches! (${rarity}% Rarity)`, 'exact');
+        if (filled === 9) {
+          sfx.playStadiumRoar();
+          launchConfetti();
+          addRewards(180, 200, 75);
+          if (gridState.mode === 'daily') markDailyComplete('grid');
+          showToast('🏆 IMMACULATE 9/9 GRID! +200 DP!', 'gold');
+        }
+      } else {
+        gridState.lives = Math.max(0, gridState.lives - 1);
+        sfx.playError();
+        showToast(`❌ ${player.name} does not fit both criteria! (-1 Life)`, 'wrong');
+      }
+      renderCurrentView();
+    }
+
+    function revealGridAnswers() {
+      sfx.playClick();
+      gridState.revealed = true;
+      const preset = GRID_PRESETS[gridState.presetIdx];
+      for (let i = 0; i < 9; i++) {
+        if (!gridState.cells[i]) {
+          const r = Math.floor(i / 3);
+          const c = i % 3;
+          const match = IPL_PLAYERS.find(p => preset.rows[r].test(p) && preset.cols[c].test(p));
+          if (match) gridState.cells[i] = { player: match, rarity: 99, auto: true };
+        }
+      }
+      renderCurrentView();
+    }
+
+    function renderGridView() {
+      const preset = GRID_PRESETS[gridState.presetIdx];
+      const filledCount = gridState.cells.filter(c => c && !c.auto).length;
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🔢</span>
+                <h2 class="font-display text-2xl sm:text-3xl font-black text-white">IPL 3×3 Immaculate Grid</h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Select a unique IPL cricketer matching both intersecting row and column criteria.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-iplCanvas p-1.5 rounded-xl border border-iplBorder">
+              <button onclick="setGridMode('daily')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${gridState.mode === 'daily' ? 'bg-iplGold text-slate-950' : 'text-slate-400 hover:text-white'}">
+                Daily #142
+              </button>
+              <button onclick="setGridMode('infinite')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${gridState.mode === 'infinite' ? 'bg-iplSky text-slate-950' : 'text-slate-400 hover:text-white'}">
+                ♾️ New Board
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between ipl-panel rounded-xl px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-mono uppercase text-slate-400 font-bold">Lives:</span>
+              <span class="text-base tracking-widest">${'❤️'.repeat(gridState.lives)}${'🖤'.repeat(3 - gridState.lives)}</span>
+            </div>
+            <div class="font-mono text-xs sm:text-sm font-extrabold text-iplSky">
+              Filled: ${filledCount}/9
+            </div>
+            <button onclick="revealGridAnswers()" class="text-xs font-bold text-slate-400 hover:text-iplGold underline">
+              Reveal Answers
+            </button>
+          </div>
+
+          <div class="ipl-panel rounded-3xl p-4 sm:p-6">
+            <div class="grid grid-cols-4 gap-2.5 sm:gap-3">
+              <div class="flex items-center justify-center rounded-2xl bg-iplCanvas border border-iplBorder p-2 text-center">
+                <span class="text-[11px] font-mono uppercase tracking-widest text-iplGold font-extrabold">IPL<br/>GRID</span>
+              </div>
+              ${preset.cols.map(col => `
+                <div class="flex items-center justify-center rounded-2xl bg-iplRoyal/60 border border-iplSky/40 p-2.5 text-center">
+                  <span class="text-xs sm:text-sm font-extrabold text-white leading-snug">${col.label}</span>
+                </div>
+              `).join('')}
+
+              ${[0, 1, 2].map(r => `
+                <div class="flex items-center justify-center rounded-2xl bg-iplRoyal/60 border border-iplSky/40 p-2.5 text-center">
+                  <span class="text-xs sm:text-sm font-extrabold text-white leading-snug">${preset.rows[r].label}</span>
+                </div>
+                ${[0, 1, 2].map(c => {
+                  const idx = r * 3 + c;
+                  const cell = gridState.cells[idx];
+                  if (cell) {
+                    return `
+                      <div class="aspect-square rounded-2xl p-2 sm:p-3 flex flex-col items-center justify-center text-center relative overflow-hidden animate-pop ${cell.auto ? 'tile-miss' : 'tile-exact'}">
+                        <span class="absolute top-1.5 right-2 text-[10px] font-mono font-extrabold opacity-90">${cell.auto ? 'ANS' : cell.rarity + '%'}</span>
+                        <span class="text-xl sm:text-2xl mb-1">${cell.player.flag}</span>
+                        <span class="text-[11px] sm:text-xs font-black text-white leading-tight">${cell.player.name}</span>
+                        <span class="text-[10px] font-mono opacity-90 mt-0.5">${cell.player.currentTeam}</span>
+                      </div>
+                    `;
+                  }
+                  return `
+                    <button onclick="openGridModal(${idx})" ${gridState.lives <= 0 ? 'disabled' : ''}
+                      class="aspect-square rounded-2xl bg-iplCanvas hover:bg-iplSurface border border-iplBorder hover:border-iplSky flex flex-col items-center justify-center gap-1 transition-all tactile-btn group disabled:opacity-40">
+                      <span class="text-xl text-slate-500 group-hover:text-iplGold transition-colors">+</span>
+                      <span class="text-[10px] font-mono text-slate-400 group-hover:text-white">Pick</span>
+                    </button>
+                  `;
+                }).join('')}
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. MODE 3: FRANCHISE PATH / CAREER (DAILY, INFINITE & 60S RUSH)
+    // =========================================================================
+    const MULTI_TEAM_PLAYERS = IPL_PLAYERS.filter(p => p.path.length >= 2);
+
+    const careerState = {
+      mode: 'daily',
+      target: MULTI_TEAM_PLAYERS[(DAY_SEED * 5) % MULTI_TEAM_PLAYERS.length],
+      revealedCount: 2,
+      wrongGuesses: [],
+      status: 'playing',
+      rushScore: 0,
+      rushTime: 60,
+      rushInterval: null
+    };
+
+    function setCareerMode(mode) {
+      sfx.playClick();
+      if (careerState.rushInterval) {
+        clearInterval(careerState.rushInterval);
+        careerState.rushInterval = null;
+      }
+      careerState.mode = mode;
+      careerState.wrongGuesses = [];
+      careerState.status = 'playing';
+      careerState.revealedCount = 2;
+      careerState.target = mode === 'daily'
+        ? MULTI_TEAM_PLAYERS[(DAY_SEED * 5) % MULTI_TEAM_PLAYERS.length]
+        : MULTI_TEAM_PLAYERS[Math.floor(Math.random() * MULTI_TEAM_PLAYERS.length)];
+
+      if (mode === 'rush') {
+        careerState.rushScore = 0;
+        careerState.rushTime = 60;
+        careerState.rushInterval = setInterval(() => {
+          if (currentView !== 'career' || careerState.mode !== 'rush') {
+            clearInterval(careerState.rushInterval);
+            return;
+          }
+          careerState.rushTime--;
+          const timerEl = document.getElementById('rush-timer-display');
+          if (timerEl) timerEl.textContent = `${careerState.rushTime}s`;
+          if (careerState.rushTime <= 0) {
+            clearInterval(careerState.rushInterval);
+            careerState.status = 'rush_over';
+            sfx.playStadiumRoar();
+            addRewards(100, careerState.rushScore * 40, careerState.rushScore * 15);
+            showToast(`⏱️ 60s Rush Over! Score: ${careerState.rushScore}`, 'gold');
+            renderCurrentView();
+          }
+        }, 1000);
+      }
+      renderCurrentView();
+    }
+
+    function filterCareerDropdown(val) {
+      const box = document.getElementById('career-dropdown');
+      if (!box) return;
+      if (!val.trim()) {
+        box.classList.add('hidden');
+        return;
+      }
+      const matches = IPL_PLAYERS.filter(p =>
+        p.name.toLowerCase().includes(val.toLowerCase()) &&
+        !careerState.wrongGuesses.includes(p.name)
+      ).slice(0, 6);
+
+      box.innerHTML = matches.map(p => `
+        <button onclick="submitCareerGuess(${p.id})" class="w-full px-4 py-2.5 flex items-center justify-between hover:bg-iplSurface text-left border-b border-iplBorder/60 last:border-0">
+          <span class="font-bold text-sm text-white">${p.flag} ${p.name}</span>
+          <span class="text-xs font-mono text-slate-400">${p.role}</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function submitCareerGuess(playerId) {
+      if (careerState.status !== 'playing') return;
+      const p = IPL_PLAYERS.find(x => x.id === playerId);
+      if (!p) return;
+
+      if (p.id === careerState.target.id) {
+        sfx.playSuccess();
+        advanceChallenge('c4', 1);
+        if (careerState.mode === 'rush') {
+          careerState.rushScore++;
+          showToast(`⚡ +1 Point! (${p.name})`, 'exact');
+          careerState.wrongGuesses = [];
+          careerState.revealedCount = 2;
+          careerState.target = MULTI_TEAM_PLAYERS[Math.floor(Math.random() * MULTI_TEAM_PLAYERS.length)];
+        } else {
+          careerState.status = 'won';
+          careerState.revealedCount = careerState.target.path.length;
+          launchConfetti();
+          addRewards(120, 150, 50);
+          if (careerState.mode === 'daily') markDailyComplete('career');
+          showToast(`🎯 Spot On! It's ${p.name}! +150 DP`, 'exact');
+        }
+      } else {
+        sfx.playError();
+        careerState.wrongGuesses.push(p.name);
+        if (careerState.revealedCount < careerState.target.path.length) {
+          careerState.revealedCount++;
+          showToast(`Wrong! Unlocked next franchise stint.`, 'wrong');
+        } else if (careerState.wrongGuesses.length >= 5 && careerState.mode !== 'rush') {
+          careerState.status = 'lost';
+        } else {
+          showToast(`Not ${p.name}! Check the unlocked hint.`, 'wrong');
+        }
+      }
+      renderCurrentView();
+    }
+
+    function renderCareerView() {
+      const t = careerState.target;
+      const visibleStints = t.path.slice(0, careerState.revealedCount);
+      const hiddenCount = Math.max(0, t.path.length - careerState.revealedCount);
+
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🛤️</span>
+                <h2 class="font-display text-2xl sm:text-3xl font-black text-white">Franchise Path</h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Identify the player from their chronological IPL team stints.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-iplCanvas p-1.5 rounded-xl border border-iplBorder">
+              <button onclick="setCareerMode('daily')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${careerState.mode === 'daily' ? 'bg-iplGold text-slate-950' : 'text-slate-400 hover:text-white'}">Daily</button>
+              <button onclick="setCareerMode('infinite')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${careerState.mode === 'infinite' ? 'bg-iplSky text-slate-950' : 'text-slate-400 hover:text-white'}">♾️ Infinite</button>
+              <button onclick="setCareerMode('rush')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${careerState.mode === 'rush' ? 'bg-clueWrong text-white' : 'text-slate-400 hover:text-white'}">⚡ 60s Rush</button>
+            </div>
+          </div>
+
+          ${careerState.mode === 'rush' ? `
+            <div class="ipl-panel rounded-xl px-5 py-3 border-iplGold/60 flex items-center justify-between">
+              <div class="text-xs font-mono uppercase text-iplGold font-bold">⚡ 60-Second Rush Blitz</div>
+              <div class="flex items-center gap-5">
+                <span class="font-mono text-sm font-bold text-green-400">Solved: ${careerState.rushScore}</span>
+                <span id="rush-timer-display" class="font-mono text-lg font-black text-iplGold">${careerState.rushTime}s</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="ipl-panel rounded-3xl p-6 space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase tracking-widest text-iplSky font-bold">Chronological IPL Timeline</span>
+              ${careerState.wrongGuesses.length >= 2 ? `
+                <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-iplCanvas border border-iplSky/40 text-iplSky">
+                  Hint: ${t.flag} ${t.country} · ${t.role}
+                </span>
+              ` : `<span class="text-xs text-slate-400 font-mono">Bio hint unlocks after 2 misses</span>`}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              ${visibleStints.map((stint, idx) => {
+                const [years, code] = stint.split(': ');
+                const m = TEAM_META[code] || { dot: '#4F91CD' };
+                return `
+                  <div class="flex items-center gap-2 animate-pop">
+                    <div class="px-4 py-3 rounded-2xl bg-iplCanvas border border-iplSky/50 font-mono text-xs sm:text-sm font-extrabold text-white flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${m.dot}"></span>
+                      <span class="text-slate-400">${years}:</span>
+                      <span class="text-iplGold">${code}</span>
+                    </div>
+                    ${idx < t.path.length - 1 ? `<span class="text-iplSky font-bold">→</span>` : ''}
+                  </div>
+                `;
+              }).join('')}
+
+              ${Array.from({ length: hiddenCount }).map((_, idx) => `
+                <div class="flex items-center gap-2">
+                  <div class="px-4 py-3 rounded-2xl border border-dashed border-iplBorder bg-iplCanvas/60 font-mono text-xs text-slate-400">
+                    🔒 Stint #${careerState.revealedCount + idx + 1}
+                  </div>
+                  ${careerState.revealedCount + idx < t.path.length - 1 ? `<span class="text-slate-600 font-bold">→</span>` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            ${careerState.status === 'playing' ? `
+              <div class="relative pt-2">
+                <input type="text" oninput="filterCareerDropdown(this.value)" placeholder="Who had this exact IPL career timeline?"
+                  class="w-full px-4 py-3.5 rounded-xl bg-iplCanvas border border-iplBorder text-white placeholder-slate-500 focus:outline-none focus:border-iplSky font-medium text-sm" />
+                <div id="career-dropdown" class="hidden absolute left-0 right-0 mt-2 ipl-panel rounded-xl overflow-hidden z-20 shadow-2xl"></div>
+              </div>
+              ${careerState.wrongGuesses.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <span class="text-xs text-slate-400">Misses:</span>
+                  ${careerState.wrongGuesses.map(w => `<span class="text-xs px-2 py-0.5 rounded bg-red-600/20 text-red-300 border border-red-500/40 line-through">${w}</span>`).join('')}
+                </div>
+              ` : ''}
+            ` : `
+              <div class="p-5 rounded-2xl border-2 ${careerState.status === 'won' || careerState.status === 'rush_over' ? 'border-clueExact bg-green-600/10' : 'border-clueWrong bg-red-600/10'} flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                  <div class="text-xs font-mono uppercase font-bold ${careerState.status === 'won' ? 'text-green-400' : 'text-iplGold'}">
+                    ${careerState.status === 'rush_over' ? `⏱️ Rush Final Score: ${careerState.rushScore} Solved!` : (careerState.status === 'won' ? '🏆 Career Decoded!' : 'Answer Revealed')}
+                  </div>
+                  <h4 class="text-xl font-black text-white mt-0.5">${t.flag} ${t.name}</h4>
+                </div>
+                <button onclick="setCareerMode('${careerState.mode === 'rush' ? 'rush' : 'infinite'}')" class="tactile-btn px-4 py-2.5 rounded-xl bg-iplGold text-slate-950 text-xs font-black">
+                  Play Again →
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. MODE 4: DAILY DUGOUT TRIVIA
+    // =========================================================================
+    const TRIVIA_BANK = [
+      { q: 'Which bowler holds the record for the best bowling figures in a single IPL match (6/12)?', opts: ['Sohail Tanvir', 'Alzarri Joseph', 'Adam Zampa', 'Anil Kumble'], ans: 1, exp: 'Alzarri Joseph took 6/12 for Mumbai Indians against SRH on his IPL debut in 2019.' },
+      { q: 'Who was the very first player to score a century in IPL history (2008)?', opts: ['Chris Gayle', 'Brendon McCullum', 'Virender Sehwag', 'Mike Hussey'], ans: 1, exp: 'Brendon McCullum smashed an iconic 158* off 73 balls for KKR vs RCB on April 18, 2008.' },
+      { q: 'Which franchise won the inaugural 2008 Indian Premier League title?', opts: ['Chennai Super Kings', 'Rajasthan Royals', 'Deccan Chargers', 'Mumbai Indians'], ans: 1, exp: 'Led by Shane Warne, Rajasthan Royals defeated CSK in a last-ball thriller in Navi Mumbai.' },
+      { q: 'Who is the only player to win the Orange Cap three times in IPL history?', opts: ['Chris Gayle', 'David Warner', 'AB de Villiers', 'Jos Buttler'], ans: 1, exp: 'David Warner won the Orange Cap three times (2015, 2017, 2019) — the most by any batter.' },
+      { q: 'Which bowler delivered the famous Super Over for Mumbai Indians vs SRH in IPL 2019?', opts: ['Lasith Malinga', 'Jasprit Bumrah', 'Hardik Pandya', 'Trent Boult'], ans: 1, exp: 'Jasprit Bumrah conceded just 8 runs and took 2 wickets in the 2019 Super Over against SRH.' },
+      { q: 'Which team holds the record for the highest innings total in IPL history (287/3)?', opts: ['Royal Challengers Bengaluru', 'Sunrisers Hyderabad', 'Kolkata Knight Riders', 'Mumbai Indians'], ans: 1, exp: 'Sunrisers Hyderabad posted 287/3 against RCB in Bengaluru during IPL 2024.' },
+      { q: 'Who was the first Indian bowler to take a hat-trick in the IPL?', opts: ['Amit Mishra', 'Lakshmipathy Balaji', 'Yuvraj Singh', 'Rohit Sharma'], ans: 1, exp: 'Lakshmipathy Balaji took the first Indian IPL hat-trick playing for CSK against Kings XI Punjab in 2008.' },
+      { q: 'Which player has won 6 IPL trophies as a player (1 with Deccan Chargers, 5 with MI)?', opts: ['MS Dhoni', 'Rohit Sharma', 'Kieron Pollard', 'Hardik Pandya'], ans: 1, exp: 'Rohit Sharma (alongside Ambati Rayudu) has won 6 IPL titles as a player.' },
+      { q: 'Who hit 5 consecutive sixes in the final over of a chase against Gujarat Titans in 2023?', opts: ['Andre Russell', 'Rinku Singh', 'MS Dhoni', 'Nicholas Pooran'], ans: 1, exp: 'Rinku Singh pulled off an unforgettable miracle for KKR against Gujarat Titans in Ahmedabad.' },
+      { q: 'Which spinner became the first bowler in IPL history to reach 200 career wickets?', opts: ['Sunil Narine', 'Yuzvendra Chahal', 'Ravichandran Ashwin', 'Piyush Chawla'], ans: 1, exp: 'Yuzvendra Chahal crossed the 200-wicket milestone playing for Rajasthan Royals in IPL 2024.' }
+    ];
+
+    const triviaState = { idx: 0, score: 0, streak: 0, selected: null, finished: false };
+
+    function answerTrivia(optIdx) {
+      if (triviaState.selected !== null) return;
+      triviaState.selected = optIdx;
+      const qObj = TRIVIA_BANK[triviaState.idx];
+      if (optIdx === qObj.ans) {
+        triviaState.streak++;
+        triviaState.score += 100 + triviaState.streak * 20;
+        sfx.playSuccess();
+      } else {
+        triviaState.streak = 0;
+        sfx.playError();
+      }
+      renderCurrentView();
+    }
+
+    function nextTriviaQuestion() {
+      sfx.playClick();
+      if (triviaState.idx < TRIVIA_BANK.length - 1) {
+        triviaState.idx++;
+        triviaState.selected = null;
+      } else {
+        triviaState.finished = true;
+        sfx.playStadiumRoar();
+        launchConfetti();
+        addRewards(150, 180, 60);
+        advanceChallenge('c1', 1);
+        markDailyComplete('trivia');
+        showToast('🧠 Daily Trivia Complete! +180 DP!', 'exact');
+      }
+      renderCurrentView();
+    }
+
+    function resetTrivia() {
+      sfx.playClick();
+      triviaState.idx = 0; triviaState.score = 0; triviaState.streak = 0;
+      triviaState.selected = null; triviaState.finished = false;
+      renderCurrentView();
+    }
+
+    function renderTriviaView() {
+      if (triviaState.finished) {
+        return `
+          <div class="max-w-2xl mx-auto ipl-panel rounded-3xl p-8 text-center space-y-6 animate-pop border-iplGold">
+            <div class="text-5xl">🏆</div>
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-iplGold font-bold">Daily Dugout Quiz Scorecard</span>
+              <h2 class="font-display text-3xl sm:text-4xl font-black text-white mt-1">${triviaState.score} Points</h2>
+              <p class="text-sm text-slate-300 mt-2">You completed today’s 10-question IPL Dugout Trivia challenge!</p>
+            </div>
+            <div class="flex justify-center gap-3">
+              <button onclick="resetTrivia()" class="tactile-btn px-5 py-3 rounded-xl bg-iplSurface border border-iplBorder text-xs font-bold text-white">Replay Quiz</button>
+              <button onclick="navigateTo('hub')" class="tactile-btn px-5 py-3 rounded-xl bg-iplGold text-slate-950 text-xs font-black">Back to Hub</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const qObj = TRIVIA_BANK[triviaState.idx];
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-5 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-mono uppercase text-iplSky font-bold">Question ${triviaState.idx + 1} of ${TRIVIA_BANK.length}</span>
+              <div class="w-40 sm:w-64 h-2 bg-iplCanvas rounded-full overflow-hidden mt-1.5 border border-iplBorder">
+                <div class="h-full bg-gradient-to-r from-iplSky to-iplGold transition-all" style="width: ${((triviaState.idx + 1) / TRIVIA_BANK.length) * 100}%"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-right">
+                <div class="text-[10px] font-mono text-slate-400">STREAK</div>
+                <div class="font-mono text-sm font-extrabold text-iplGold">🔥 ${triviaState.streak}x</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-mono text-slate-400">SCORE</div>
+                <div class="font-mono text-sm font-extrabold text-iplSky">${triviaState.score}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ipl-panel rounded-3xl p-6 sm:p-8 space-y-6">
+            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-white leading-snug">
+              ${qObj.q}
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${qObj.opts.map((opt, idx) => {
+                let style = 'bg-iplCanvas border-iplBorder hover:border-iplSky text-white';
+                if (triviaState.selected !== null) {
+                  if (idx === qObj.ans) style = 'tile-exact';
+                  else if (idx === triviaState.selected) style = 'bg-clueWrong border-red-400 text-white';
+                  else style = 'bg-iplCanvas/50 border-iplBorder/50 text-slate-500';
+                }
+                return `
+                  <button onclick="answerTrivia(${idx})" ${triviaState.selected !== null ? 'disabled' : ''}
+                    class="tactile-btn p-4 rounded-2xl border text-left font-bold text-sm flex items-center gap-3 transition-all ${style}">
+                    <span class="w-7 h-7 rounded-lg bg-black/25 flex items-center justify-center font-mono text-xs shrink-0">${['A','B','C','D'][idx]}</span>
+                    <span>${opt}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${triviaState.selected !== null ? `
+              <div class="p-4 rounded-2xl bg-iplCanvas border border-iplSky/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-pop">
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">💡 ${qObj.exp}</p>
+                <button onclick="nextTriviaQuestion()" class="tactile-btn px-5 py-2.5 rounded-xl bg-iplGold text-slate-950 text-xs font-black shrink-0">
+                  ${triviaState.idx < TRIVIA_BANK.length - 1 ? 'Next Question →' : 'Finish Quiz 🏆'}
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. MODE 5: TITLE RUN — IPL DYNASTY DRAFT & SEASON SIMULATOR
+    // =========================================================================
+    const DYNASTY_POOL = [
+      { team: 'CSK', year: '2011', label: 'CSK 2011', rating: 96, stars: 'Hussey · Raina · Dhoni · Ashwin' },
+      { team: 'MI',  year: '2020', label: 'MI 2020',  rating: 98, stars: 'Rohit · SKY · Hardik · Bumrah' },
+      { team: 'RCB', year: '2016', label: 'RCB 2016', rating: 94, stars: 'Kohli (973) · ABD · Gayle · Chahal' },
+      { team: 'KKR', year: '2024', label: 'KKR 2024', rating: 95, stars: 'Narine · Salt · Russell · Starc' },
+      { team: 'SRH', year: '2016', label: 'SRH 2016', rating: 93, stars: 'Warner · Dhawan · Bhuvi · Mustafizur' },
+      { team: 'RR',  year: '2008', label: 'RR 2008',  rating: 91, stars: 'Watson · Yusuf · Smith · Warne' },
+      { team: 'GT',  year: '2022', label: 'GT 2022',  rating: 92, stars: 'Gill · Hardik · Miller · Rashid' },
+      { team: 'DC',  year: '2020', label: 'DC 2020',  rating: 90, stars: 'Dhawan · Iyer · Pant · Rabada' },
+      { team: 'PBKS',year: '2014', label: 'KXIP 2014',rating: 91, stars: 'Maxwell · Miller · Sehwag · Sandeep' },
+      { team: 'LSG', year: '2022', label: 'LSG 2022', rating: 88, stars: 'KL Rahul · QDK · Stoinis · Bishnoi' }
+    ];
+
+    const titleRunState = {
+      rerolls: 3,
+      currentSpin: DYNASTY_POOL[1],
+      spinning: false,
+      slots: [
+        { key: 'opener', name: 'Opener Duo', pick: null },
+        { key: 'middle', name: 'Middle-Order Engine', pick: null },
+        { key: 'allrounder', name: 'All-Rounder Core', pick: null },
+        { key: 'bowler', name: 'Lead Bowling Attack', pick: null },
+        { key: 'captain', name: 'Captain & Dugout', pick: null }
+      ],
+      simResults: null
+    };
+
+    function spinDynastyReel(isReroll = false) {
+      if (titleRunState.spinning) return;
+      if (isReroll) {
+        if (titleRunState.rerolls <= 0) return;
+        titleRunState.rerolls--;
+      }
+      sfx.playClick();
+      titleRunState.spinning = true;
+      let ticks = 0;
+      const interval = setInterval(() => {
+        titleRunState.currentSpin = DYNASTY_POOL[Math.floor(Math.random() * DYNASTY_POOL.length)];
+        ticks++;
+        renderCurrentView();
+        if (ticks >= 10) {
+          clearInterval(interval);
+          titleRunState.spinning = false;
+          sfx.playSuccess();
+          renderCurrentView();
+        }
+      }, 60);
+    }
+
+    function assignDynastySlot(slotIdx) {
+      if (titleRunState.spinning || titleRunState.slots[slotIdx].pick) return;
+      sfx.playClick();
+      titleRunState.slots[slotIdx].pick = { ...titleRunState.currentSpin };
+      const allFilled = titleRunState.slots.every(s => s.pick !== null);
+      if (!allFilled) {
+        titleRunState.currentSpin = DYNASTY_POOL[Math.floor(Math.random() * DYNASTY_POOL.length)];
+      }
+      renderCurrentView();
+    }
+
+    function simulateIPLSeason() {
+      const avgRating = Math.round(titleRunState.slots.reduce((acc, s) => acc + s.pick.rating, 0) / 5);
+      const winProb = Math.min(0.88, Math.max(0.45, (avgRating - 75) / 25));
+      let wins = 0;
+      const log = [];
+      const rivals = ['CSK Dynasty', 'MI Paltan', 'RCB Galacticos', 'KKR Knights', 'SRH Risers', 'RR Royals', 'GT Titans'];
+
+      for (let m = 1; m <= 14; m++) {
+        const opp = rivals[m % rivals.length];
+        const won = Math.random() < winProb;
+        if (won) wins++;
+        log.push({ text: `Match ${m}: vs ${opp}`, won });
+      }
+
+      const qualified = wins >= 8;
+      const wonFinal = qualified && Math.random() < winProb;
+      titleRunState.simResults = { avgRating, wins, losses: 14 - wins, qualified, wonFinal, log };
+
+      if (wonFinal) {
+        sfx.playStadiumRoar();
+        launchConfetti();
+        addRewards(200, 300, 100);
+        showToast('🏆 IPL CHAMPIONS! +300 DP & +100 🪙!', 'gold');
+      } else {
+        sfx.playSuccess();
+        addRewards(80, 100, 30);
+      }
+      renderCurrentView();
+    }
+
+    function resetTitleRun() {
+      sfx.playClick();
+      titleRunState.rerolls = 3;
+      titleRunState.simResults = null;
+      titleRunState.slots.forEach(s => s.pick = null);
+      titleRunState.currentSpin = DYNASTY_POOL[Math.floor(Math.random() * DYNASTY_POOL.length)];
+      renderCurrentView();
+    }
+
+    function renderTitleRunView() {
+      const allFilled = titleRunState.slots.every(s => s.pick !== null);
+      const spin = titleRunState.currentSpin;
+      const meta = TEAM_META[spin.team] || TEAM_META.MI;
+
+      return `
+        <div class="max-w-4xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🎰</span>
+                <h2 class="font-display text-2xl sm:text-3xl font-black text-white">Title Run — IPL Dynasty Draft</h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Draft 5 iconic IPL franchise eras into your squad slots, then simulate a 14-match season + Playoffs.</p>
+            </div>
+            <button onclick="resetTitleRun()" class="tactile-btn px-3.5 py-2 rounded-xl bg-iplSurface border border-iplBorder text-xs font-bold text-slate-200 hover:border-iplSky">
+              🔄 New Draft
+            </button>
+          </div>
+
+          ${!allFilled ? `
+            <div class="ipl-panel rounded-3xl p-6 border-iplGold/60 bg-gradient-to-b from-iplRoyal/40 to-iplCard text-center space-y-4">
+              <div class="text-xs font-mono uppercase tracking-widest text-iplGold font-bold">Active Franchise Era Reel</div>
+              <div class="max-w-md mx-auto rounded-2xl p-5 bg-iplCanvas border-2 border-iplGold shadow-xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-iplCard border border-iplBorder font-mono text-xs font-extrabold text-white mb-2">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${meta.dot}"></span>
+                  <span>${spin.label} · OVR ${spin.rating}</span>
+                </div>
+                <div class="font-display text-2xl sm:text-3xl font-black text-white">${meta.name} (${spin.year})</div>
+                <div class="text-xs text-iplSky mt-1.5 font-mono">${spin.stars}</div>
+              </div>
+              <div class="flex items-center justify-center gap-3">
+                <button onclick="spinDynastyReel(true)" ${titleRunState.rerolls <= 0 || titleRunState.spinning ? 'disabled' : ''}
+                  class="tactile-btn px-5 py-2.5 rounded-xl bg-iplSurface border border-iplGold/50 text-iplGold text-xs font-black disabled:opacity-40">
+                  🎲 Re-Roll (${titleRunState.rerolls} Left)
+                </button>
+              </div>
+              <p class="text-xs text-slate-300">Click an empty squad slot below to lock in <span class="text-iplGold font-bold">${spin.label}</span>:</p>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            ${titleRunState.slots.map((slot, idx) => {
+              if (slot.pick) {
+                const pMeta = TEAM_META[slot.pick.team] || TEAM_META.CSK;
+                return `
+                  <div class="ipl-panel rounded-2xl p-4 border-iplSky flex flex-col justify-between text-center animate-pop">
+                    <span class="text-[10px] font-mono uppercase text-iplSky font-bold">${slot.name}</span>
+                    <div class="my-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-iplCanvas border border-iplBorder font-mono text-xs font-extrabold text-white">
+                        <span class="w-2 h-2 rounded-full" style="background-color: ${pMeta.dot}"></span>
+                        ${slot.pick.label}
+                      </span>
+                      <div class="font-mono text-lg font-black text-iplGold mt-2">OVR ${slot.pick.rating}</div>
+                    </div>
+                    <span class="text-[10px] text-slate-400 truncate">${slot.pick.stars}</span>
+                  </div>
+                `;
+              }
+              return `
+                <button onclick="assignDynastySlot(${idx})"
+                  class="tactile-btn ipl-panel rounded-2xl p-4 border-2 border-dashed border-iplBorder hover:border-iplGold flex flex-col items-center justify-center min-h-[150px] text-center group">
+                  <span class="text-[11px] font-mono uppercase text-slate-300 group-hover:text-iplGold font-bold">${slot.name}</span>
+                  <span class="text-2xl my-2 text-slate-500 group-hover:text-iplGold">+</span>
+                  <span class="text-[10px] font-mono text-slate-400">Assign ${spin.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${allFilled && !titleRunState.simResults ? `
+            <div class="text-center pt-2">
+              <button onclick="simulateIPLSeason()" class="tactile-btn px-8 py-4 rounded-2xl bg-iplGold text-slate-950 font-black text-base uppercase tracking-wider shadow-xl">
+                🏏 Simulate 14-Match IPL Season + Playoffs
+              </button>
+            </div>
+          ` : ''}
+
+          ${titleRunState.simResults ? `
+            <div class="ipl-panel rounded-3xl p-6 sm:p-8 border-2 ${titleRunState.simResults.wonFinal ? 'border-iplGold' : 'border-iplSky'} space-y-5 animate-pop">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span class="text-xs font-mono uppercase tracking-widest text-iplSky font-bold">
+                    Squad Power Rating: ${titleRunState.simResults.avgRating} OVR
+                  </span>
+                  <h3 class="font-display text-2xl sm:text-3xl font-black text-white mt-1">
+                    ${titleRunState.simResults.wonFinal
+                      ? '🏆 IPL DYNASTY CHAMPIONS!'
+                      : (titleRunState.simResults.qualified ? '🥈 Eliminated in Qualifier 2' : '💔 Missed Top-4 Playoffs')}
+                  </h3>
+                  <p class="text-sm text-slate-300 mt-1">
+                    League Record: <span class="font-mono font-bold text-green-400">${titleRunState.simResults.wins}W</span> – <span class="font-mono font-bold text-red-400">${titleRunState.simResults.losses}L</span>
+                  </p>
+                </div>
+                <button onclick="resetTitleRun()" class="tactile-btn px-5 py-3 rounded-xl bg-iplGold text-slate-950 text-xs font-black">
+                  Draft Another Dynasty →
+                </button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-iplBorder">
+                ${titleRunState.simResults.log.map(item => `
+                  <div class="px-3 py-2 rounded-lg font-mono text-[11px] font-bold flex items-center justify-between ${item.won ? 'bg-green-600/20 border border-green-500/40 text-green-300' : 'bg-iplCanvas border border-iplBorder text-slate-400'}">
+                    <span>${item.text}</span>
+                    <span>${item.won ? 'W' : 'L'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. CHALLENGES & LEADERBOARD VIEWS
+    // =========================================================================
+    function renderChallengesView() {
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-6 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-iplSky font-bold">Active Quests</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-black text-white mt-0.5">Daily & Weekly Challenges</h2>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Complete objectives across any mode to unlock bonus Dugout Points & Coins.</p>
+            </div>
+            <div class="text-3xl">⚡</div>
+          </div>
+
+          <div class="space-y-3">
+            ${userState.challenges.map(ch => {
+              const ready = ch.progress >= ch.target && !ch.claimed;
+              return `
+                <div class="ipl-panel rounded-2xl p-5 border ${ready ? 'border-clueExact' : 'border-iplBorder'} flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="space-y-2 flex-1">
+                    <div class="flex items-center gap-2">
+                      <h3 class="font-bold text-base sm:text-lg text-white">${ch.title}</h3>
+                      <span class="text-xs font-mono px-2 py-0.5 rounded bg-iplCanvas border border-iplBorder text-iplSky font-bold">${ch.progress}/${ch.target}</span>
+                    </div>
+                    <p class="text-xs text-slate-300">${ch.desc}</p>
+                    <div class="w-full max-w-md h-2 bg-iplCanvas rounded-full overflow-hidden border border-iplBorder">
+                      <div class="h-full bg-gradient-to-r from-iplSky to-iplGold transition-all" style="width: ${(ch.progress / ch.target) * 100}%"></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <div class="text-right font-mono text-xs">
+                      <div class="text-iplSky font-bold">+${ch.rewardDP} DP</div>
+                      <div class="text-iplGold font-bold">+${ch.rewardCoins} 🪙</div>
+                    </div>
+                    ${ch.claimed
+                      ? `<span class="px-4 py-2.5 rounded-xl bg-iplCanvas border border-iplBorder text-xs font-mono text-slate-500">✓ Claimed</span>`
+                      : ready
+                        ? `<button onclick="claimChallenge('${ch.id}')" class="tactile-btn px-4 py-2.5 rounded-xl bg-clueExact text-white text-xs font-black shadow-md">Claim Reward</button>`
+                        : `<span class="px-4 py-2.5 rounded-xl bg-iplCanvas border border-iplBorder text-xs font-mono text-slate-400">In Progress</span>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLeaderboardView() {
+      const rivals = [
+        { rank: 1, name: 'ChepaukTactician', badge: '👑 Hall of Famer', streak: 42, dp: 9840 },
+        { rank: 2, name: 'YorkerKing93', badge: '🔥 Death-Over Pro', streak: 31, dp: 8420 },
+        { rank: 3, name: 'ChinnaswamyChase', badge: '⚡ Orange Cap', streak: 27, dp: 7690 },
+        { rank: 4, name: 'EdenSpinWizard', badge: '🎯 Powerplay Pro', streak: 19, dp: 6150 },
+        { rank: 5, name: 'WankhedeFinisher', badge: '🎯 Powerplay Pro', streak: 14, dp: 4890 },
+        { rank: 6, name: 'You (Dugout Skipper)', badge: '⭐ Rising Star', streak: userState.streak, dp: userState.dp, isUser: true }
+      ].sort((a, b) => b.dp - a.dp).map((r, i) => ({ ...r, rank: i + 1 }));
+
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 animate-pop">
+          <div class="ipl-panel rounded-2xl p-6 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-iplGold font-bold">Season Standings</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-black text-white mt-0.5">Monthly Dugout Leaderboard</h2>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Earn Dugout Points (DP) from Daily Sweeps, Grid Rarity, and Title Runs.</p>
+            </div>
+            <div class="text-3xl">🏆</div>
+          </div>
+
+          <div class="ipl-panel rounded-3xl overflow-hidden">
+            <div class="divide-y divide-iplBorder">
+              ${rivals.map(r => `
+                <div class="px-5 py-4 flex items-center justify-between ${r.isUser ? 'bg-iplRoyal/50 border-l-4 border-iplGold' : 'hover:bg-iplSurface/40'}">
+                  <div class="flex items-center gap-4">
+                    <div class="w-8 h-8 rounded-xl flex items-center justify-center font-mono text-sm font-black ${r.rank === 1 ? 'bg-iplGold text-slate-950' : (r.rank === 2 ? 'bg-slate-300 text-slate-950' : (r.rank === 3 ? 'bg-amber-600 text-white' : 'bg-iplCanvas border border-iplBorder text-slate-400'))}">
+                      #${r.rank}
+                    </div>
+                    <div>
+                      <div class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                        <span>${r.name}</span>
+                        ${r.isUser ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-iplGold text-slate-950 font-black">YOU</span>` : ''}
+                      </div>
+                      <div class="text-xs text-slate-400">${r.badge} · 🔥 ${r.streak}d streak</div>
+                    </div>
+                  </div>
+                  <div class="font-mono text-sm sm:text-base font-black text-iplSky">
+                    ${r.dp.toLocaleString()} DP
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. INITIALIZE
+    // =========================================================================
+    window.onload = function () {
+      updateISTCountdown();
+      updateHUD();
+      renderCurrentView();
+    };
+  </script>
+</body>
+</html>
