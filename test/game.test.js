@@ -92,21 +92,31 @@ test('trivia tracks score, streak, and finishes after 10 questions', () => {
   assert.ok(run.score > 1000);
 });
 
-test('title run supports spin, captaincy, chemistry, and season simulation with playoffs', () => {
+test('title run supports 11-player XI draft with team-year reel candidates, chemistry, and simulation', () => {
   const run = newTitleRun();
   assert.equal(run.rerolls, MAX_REROLLS);
+  assert.equal(SLOTS.length, 11);
+  assert.ok(run.current.team);
+  assert.ok(run.current.year >= 2008);
+  assert.ok(run.current.candidates.length >= 2);
 
   const spun = spinReel(run);
   assert.equal(spun.rerolls, MAX_REROLLS - 1);
+  assert.ok(run.current.candidates.length >= 1);
 
+  const seenPlayers = new Set();
   for (let i = 0; i < SLOTS.length; i += 1) {
-    const assigned = assignSlot(run, i);
+    const pick = run.current.candidates.find((c) => !seenPlayers.has(c.playerId)) || run.current.candidates[0];
+    assert.ok(!seenPlayers.has(pick.playerId));
+    seenPlayers.add(pick.playerId);
+    const assigned = assignSlot(run, i, pick.playerId);
     assert.equal(assigned.slotIndex, i);
   }
   assert.equal(run.status, 'ready');
+  assert.equal(seenPlayers.size, 11);
 
-  const cap = setCaptainSlot(run, 1);
-  assert.equal(cap.captainSlot, 1);
+  const cap = setCaptainSlot(run, 2);
+  assert.equal(cap.captainSlot, 2);
 
   const metrics = computeSquadMetrics(run);
   assert.ok(metrics.totalOvr >= metrics.baseOvr);

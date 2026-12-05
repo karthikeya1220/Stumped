@@ -83,6 +83,7 @@ const pickSome = (arr, n) => {
 // ---------------------------------------------------------------------------
 const files = fs.readdirSync(dataDir).filter((f) => f.endsWith('.json'));
 const players = new Map(); // short name -> aggregate
+const stumpedFielders = new Set();
 const matches = [];
 
 const blankPlayer = (name) => ({
@@ -149,6 +150,13 @@ for (const file of files) {
           const credited = (delivery.wickets ?? []).filter((w) => BOWLER_CREDIT.has(w.kind)).length;
           p.wickets += credited;
           players.set(bowler, p);
+        }
+        for (const w of delivery.wickets ?? []) {
+          if (w.kind === 'stumped') {
+            for (const f of w.fielders ?? []) {
+              if (f.name) stumpedFielders.add(f.name);
+            }
+          }
         }
       }
     }
@@ -278,23 +286,48 @@ const countryFlags = {
   Nepal: '🇳🇵',
 };
 
+const ROSTER_MAP = new Map(ROSTER.map((r) => [r.key, r]));
+
+// Optional Cricsheet people.csv enrichment for full unique names
+const peopleNames = new Map();
+const peopleCsvPath = path.join(ROOT, '.data/people.csv');
+if (fs.existsSync(peopleCsvPath)) {
+  const lines = fs.readFileSync(peopleCsvPath, 'utf8').split(/\r?\n/);
+  for (let i = 1; i < lines.length; i += 1) {
+    const parts = lines[i].split(',');
+    if (parts.length >= 3 && parts[1] && parts[2]) {
+      peopleNames.set(parts[1].trim(), parts[2].trim());
+    }
+  }
+}
+
+function inferRole(raw) {
+  if (stumpedFielders.has(raw.name)) return 'WK-Batter';
+  if (raw.runs >= 100 && raw.wickets >= 8) return 'All-Rounder';
+  if (raw.wickets > raw.runs / 18 && raw.wickets >= 1) return 'Bowler';
+  return 'Batter';
+}
+
 const roster = [];
 const missing = [];
 for (const entry of ROSTER) {
-  const raw = players.get(entry.key);
-  if (!raw) {
-    missing.push(entry.key);
-    continue;
-  }
+  if (!players.has(entry.key)) missing.push(entry.key);
+}
+
+for (const raw of players.values()) {
+  if (raw.matches < 1 || raw.seasons.size < 1) continue;
+  const curated = ROSTER_MAP.get(raw.name);
   const stints = pathFor(raw.seasons);
   const pathLabels = stints.map((s) => (s.from === s.to ? `${s.from}: ${s.team}` : `${s.from}–${s.to}: ${s.team}`));
+  const country = curated?.country ?? 'IPL';
+
   roster.push({
-    key: entry.key,
-    name: entry.name,
-    country: entry.country,
-    flag: countryFlags[entry.country] ?? '🏏',
-    role: entry.role,
-    captain: Boolean(entry.captain),
+    key: raw.name,
+    name: curated?.name ?? peopleNames.get(raw.name) ?? raw.name,
+    country,
+    flag: countryFlags[country] ?? '🏏',
+    role: curated?.role ?? inferRole(raw),
+    captain: Boolean(curated?.captain),
     currentTeam: stints[stints.length - 1]?.team ?? [...raw.teamsSeen][0],
     debut: raw.debut,
     lastSeason: raw.last,

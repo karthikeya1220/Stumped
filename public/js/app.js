@@ -10,6 +10,9 @@ const store = {
   path: null,
   trivia: null,
   titlerun: null,
+  trSelectedCandidate: null,
+  trSpinning: false,
+  trSimShown: null,
   leaderboard: null,
   leaderboardScope: 'all',
   stats: null,
@@ -1057,85 +1060,124 @@ function renderTrivia() {
 }
 
 // ---------------------------------------------------------------------------
-// 6. TITLE RUN VIEW
+// 6. TITLE RUN VIEW (Team-Year Reel + 11-Player XI + Live Season Ticker)
 // ---------------------------------------------------------------------------
 function renderTitleRun() {
   const tr = store.titlerun;
-  const allFilled = tr.slots.every((s) => s.era !== null);
-  const m = tr.metrics || { baseOvr: 0, chemistryBonus: 0, captainBonus: 0, totalOvr: 0, chemistryPairs: [] };
+  const allFilled = tr.slots.every((s) => s.card !== null);
+  const filledCount = tr.slots.filter((s) => s.card !== null).length;
+  const m = tr.metrics || { baseOvr: 0, fitBonus: 0, chemistryBonus: 0, captainBonus: 0, totalOvr: 0, chemistryPairs: [], fitCount: 0 };
+
+  const candidates = tr.current?.candidates || [];
+  if (candidates.length && !candidates.some((c) => c.playerId === store.trSelectedCandidate)) {
+    store.trSelectedCandidate = candidates[0].playerId;
+  }
+  const activeCandidate = candidates.find((c) => c.playerId === store.trSelectedCandidate) || candidates[0] || null;
+
+  const totalMatches = tr.results?.log?.length || 0;
+  const shownCount = store.trSimShown === null ? totalMatches : Math.min(totalMatches, store.trSimShown);
+  const simAnimating = Boolean(tr.results && store.trSimShown !== null && store.trSimShown < totalMatches);
+  const visibleLog = tr.results ? tr.results.log.slice(0, shownCount) : [];
+  const liveWins = visibleLog.filter((x) => x.won).length;
+  const liveLosses = visibleLog.length - liveWins;
 
   viewport.innerHTML = `
     <div class="page-header">
       <div>
         <h1 class="page-title">Title Run Dynasty</h1>
-        <p class="page-subtitle">Draft 5 franchise eras, stack same-team chemistry (+2 OVR per pair), pick your Captain, and chase the IPL trophy.</p>
+        <p class="page-subtitle">Spin the reel to land on an IPL franchise & season, pick a player from that squad, and build a 14-0 Playing XI.</p>
       </div>
-      <button class="btn btn-ghost" type="button" id="tr-reset">${icons.refresh(15)} New Draft</button>
+      <button class="btn btn-ghost" type="button" id="tr-reset">${icons.refresh(15)} New XI Draft</button>
     </div>
 
     <div class="titlerun-layout">
-      <div class="panel" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
-        <div class="era-reel">
+      <div class="panel" style="padding:20px;display:flex;flex-direction:column;gap:14px;align-self:start;">
+        <div class="era-reel" id="tr-reel-box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Active Era On Reel</span>
+            <span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Franchise & Season Reel</span>
             ${
-              tr.current
-                ? `<span class="status-chip ${tr.current.champion ? 'won' : ''}">${tr.current.champion ? 'Champion Era' : 'Contender'}</span>`
+              tr.current && !store.trSpinning
+                ? `<span class="status-chip ${tr.current.champion ? 'won' : ''}">${tr.current.champion ? 'Champion Season' : 'Contender'}</span>`
                 : ''
             }
           </div>
           ${
-            tr.current
+            store.trSpinning
               ? `
-            <div style="display:flex;justify-content:center;margin-bottom:8px;">${teamPill(tr.current.team)}</div>
-            <div class="display" style="font-size:2.5rem;color:var(--accent);">${esc(tr.current.label)}</div>
-            <div class="mono" style="font-size:0.95rem;font-weight:700;margin:6px 0;">OVR ${tr.current.rating}</div>
-            <div style="font-size:0.84rem;color:var(--ink-2);">${esc(tr.current.stars)}</div>
+            <div class="display" id="tr-spin-label" style="font-size:2.4rem;color:var(--accent);padding:18px 0;">SPINNING...</div>
           `
-              : `<div style="color:var(--ink-3);padding:16px 0;">All 5 slots drafted</div>`
+              : tr.current
+                ? `
+              <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:6px;">
+                ${teamPill(tr.current.team)}
+                <span class="mono" style="font-weight:700;color:var(--sky);font-size:1rem;">${tr.current.year}</span>
+              </div>
+              <div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;">Pick 1 player from ${esc(tr.current.label)}:</div>
+              <div style="display:flex;flex-direction:column;gap:6px;text-align:left;">
+                ${candidates
+                  .map((c) => {
+                    const selected = activeCandidate?.playerId === c.playerId;
+                    return `
+                    <button type="button" data-cand="${c.playerId}" class="era-slot ${selected ? 'filled' : ''}" style="padding:8px 10px;border-color:${selected ? 'var(--accent)' : 'var(--line)'};background:${selected ? 'var(--accent-soft)' : 'var(--surface)'};">
+                      <div style="min-width:0;">
+                        <div style="font-weight:700;font-size:0.88rem;color:var(--ink);">${esc(c.name)}</div>
+                        <div style="font-size:0.74rem;color:var(--ink-2);">${esc(c.role)} · ${esc(c.country)}</div>
+                      </div>
+                      <span class="mono" style="font-weight:700;color:var(--accent);font-size:0.86rem;">OVR ${c.rating}</span>
+                    </button>
+                  `;
+                  })
+                  .join('')}
+              </div>
+            `
+                : `<div style="color:var(--ink-3);padding:16px 0;">Playing XI Complete (11/11)</div>`
           }
         </div>
 
-        <button class="btn" type="button" id="tr-spin" ${tr.rerolls <= 0 || tr.results ? 'disabled' : ''}>
+        <button class="btn" type="button" id="tr-spin" ${tr.rerolls <= 0 || tr.results || allFilled || store.trSpinning ? 'disabled' : ''}>
           Spin Reel (${tr.rerolls} re-rolls left)
         </button>
 
         ${
-          !tr.results
-            ? `<button class="btn btn-ghost" type="button" id="tr-boost">Buy +2 Re-rolls (25 CR)</button>`
+          !tr.results && !allFilled
+            ? `<button class="btn btn-ghost" type="button" id="tr-boost">Buy +3 Re-rolls (25 CR)</button>`
             : ''
         }
 
-        <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+        <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
           <div>
-            <div style="font-size:0.72rem;color:var(--ink-3);">Base OVR</div>
-            <div class="mono" style="font-weight:700;font-size:1rem;">${m.baseOvr || '--'}</div>
+            <div style="font-size:0.7rem;color:var(--ink-3);">Base</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;">${m.baseOvr || '--'}</div>
           </div>
           <div>
-            <div style="font-size:0.72rem;color:var(--ink-3);">Chemistry</div>
-            <div class="mono" style="font-weight:700;font-size:1rem;color:var(--sky);">+${m.chemistryBonus}</div>
+            <div style="font-size:0.7rem;color:var(--ink-3);">Role Fit</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--exact-edge);">+${m.fitBonus}</div>
           </div>
           <div>
-            <div style="font-size:0.72rem;color:var(--ink-3);">Total OVR</div>
-            <div class="mono" style="font-weight:700;font-size:1rem;color:var(--accent);">${m.totalOvr || '--'}</div>
+            <div style="font-size:0.7rem;color:var(--ink-3);">Chem</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--sky);">+${m.chemistryBonus}</div>
+          </div>
+          <div>
+            <div style="font-size:0.7rem;color:var(--ink-3);">XI OVR</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--accent);">${m.totalOvr || '--'}</div>
           </div>
         </div>
 
         <button class="btn btn-primary" type="button" id="tr-sim" ${!allFilled || tr.results ? 'disabled' : ''}>
-          Simulate 14-Match Season
+          Simulate 14-Match Season (${filledCount}/11)
         </button>
       </div>
 
       <div class="panel" style="padding:20px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <h2 class="display" style="margin:0;font-size:1.55rem;">Squad Blueprint</h2>
+          <h2 class="display" style="margin:0;font-size:1.55rem;">Playing XI (${filledCount}/11)</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${
               m.chemistryPairs.length
                 ? m.chemistryPairs
-                    .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count} (+${(p.count - 1) * 2} OVR)</span>`)
+                    .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count} (+${p.count - 1} OVR)</span>`)
                     .join('')
-                : '<span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Match 2+ same-team eras for Chemistry</span>'
+                : '<span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Stack same-team players for Chemistry</span>'
             }
           </div>
         </div>
@@ -1144,29 +1186,42 @@ function renderTitleRun() {
           ${tr.slots
             .map((slot, idx) => {
               const isCap = tr.captainSlot === idx;
+              const currentFits = activeCandidate && !slot.card && slot.roles.includes(activeCandidate.role);
+              const cardFits = slot.card && slot.roles.includes(slot.card.role);
               return `
-              <div class="era-slot ${slot.era ? 'filled' : ''}" style="cursor:${slot.era || tr.results ? 'default' : 'pointer'};" ${
-                !slot.era && !tr.results ? `data-slot="${idx}"` : ''
+              <div class="era-slot ${slot.card ? 'filled' : ''}" style="padding:10px 12px;cursor:${slot.card || tr.results ? 'default' : 'pointer'};${currentFits ? 'border-color:var(--sky);' : ''}" ${
+                !slot.card && !tr.results ? `data-slot="${idx}"` : ''
               }>
-                <div style="flex:1;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="font-weight:700;font-size:0.95rem;">${esc(slot.name)}</span>
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="mono" style="font-size:0.75rem;color:var(--ink-3);">${idx + 1}.</span>
+                    <span style="font-weight:700;font-size:0.9rem;">${esc(slot.name)}</span>
                     ${isCap ? '<span class="status-chip active">CAP</span>' : ''}
+                    ${cardFits ? '<span class="status-chip won">Fit</span>' : ''}
+                    ${currentFits ? '<span class="mono" style="font-size:0.72rem;color:var(--sky);">Role Fit</span>' : ''}
                   </div>
-                  <div style="font-size:0.82rem;color:var(--ink-2);margin-top:2px;">
-                    ${slot.era ? esc(slot.era.stars) : 'Click to lock active era here'}
+                  <div style="font-size:0.8rem;color:var(--ink-2);margin-top:2px;">
+                    ${
+                      slot.card
+                        ? `<strong>${esc(slot.card.name)}</strong> · ${esc(slot.card.role)}`
+                        : activeCandidate
+                          ? `Lock <strong>${esc(activeCandidate.name)}</strong> here`
+                          : `Preferred: ${esc(slot.roles.join(' / '))}`
+                    }
                   </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                   ${
-                    slot.era
-                      ? `<span class="mono" style="color:var(--accent);font-weight:700;">${esc(slot.era.label)} (${slot.era.rating})</span>
+                    slot.card
+                      ? `${teamPill(slot.card.team)}
+                         <span class="mono" style="font-size:0.78rem;color:var(--ink-2);">${slot.card.year}</span>
+                         <span class="mono" style="color:var(--accent);font-weight:700;font-size:0.86rem;">${slot.card.rating}</span>
                          ${
                            !tr.results && !isCap
-                             ? `<button type="button" class="btn btn-ghost" data-cap="${idx}" style="padding:4px 8px;font-size:0.74rem;">Make Cap</button>`
+                             ? `<button type="button" class="btn btn-ghost" data-cap="${idx}" style="padding:3px 7px;font-size:0.72rem;">Cap</button>`
                              : ''
                          }`
-                      : `<span class="mono" style="font-size:0.78rem;color:var(--ink-3);">Empty</span>`
+                      : `<span class="mono" style="font-size:0.76rem;color:var(--ink-3);">Lock Here</span>`
                   }
                 </div>
               </div>
@@ -1179,27 +1234,42 @@ function renderTitleRun() {
           tr.results
             ? `
           <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line);">
-            <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
               <h3 class="display" style="margin:0;font-size:1.75rem;color:${
-                tr.results.wonFinal ? 'var(--accent)' : tr.results.qualified ? 'var(--sky)' : '#FCA5A5'
+                simAnimating
+                  ? 'var(--sky)'
+                  : tr.results.wonFinal
+                    ? 'var(--accent)'
+                    : tr.results.qualified
+                      ? 'var(--sky)'
+                      : '#FCA5A5'
               };">
                 ${
-                  tr.results.wonFinal
-                    ? 'IPL Champions'
-                    : tr.results.qualified
-                      ? 'Playoffs — Eliminated'
-                      : 'Missed Playoffs'
+                  simAnimating
+                    ? `Simulating Match ${shownCount}/${totalMatches}...`
+                    : tr.results.wonFinal
+                      ? tr.results.wins === 14
+                        ? 'Undefeated 14-0 IPL Champions'
+                        : 'IPL Champions'
+                      : tr.results.qualified
+                        ? 'Playoffs — Eliminated'
+                        : 'Missed Playoffs'
                 }
               </h3>
-              <span class="mono" style="font-size:0.88rem;">
-                #${tr.results.tableRank} · ${tr.results.wins}W–${tr.results.losses}L (${tr.results.points} pts · NRR ${
-                  tr.results.nrr >= 0 ? '+' : ''
-                }${tr.results.nrr})
-              </span>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="mono" style="font-size:0.88rem;">
+                  ${simAnimating ? `${liveWins}W–${liveLosses}L (${liveWins * 2} pts)` : `#${tr.results.tableRank} · ${tr.results.wins}W–${tr.results.losses}L (${tr.results.points} pts · NRR ${tr.results.nrr >= 0 ? '+' : ''}${tr.results.nrr})`}
+                </span>
+                ${
+                  simAnimating
+                    ? `<button type="button" class="btn btn-ghost" id="tr-skip-sim" style="padding:5px 10px;font-size:0.78rem;">Skip</button>`
+                    : `<button type="button" class="btn" id="tr-share" style="padding:6px 12px;font-size:0.8rem;">${icons.share(14)} Share Dynasty</button>`
+                }
+              </div>
             </div>
 
             <div class="match-log">
-              ${tr.results.log
+              ${visibleLog
                 .map(
                   (match) =>
                     `<div class="match-pip ${match.won ? 'win' : 'loss'}" title="${esc(match.myScore)} vs ${esc(match.oppScore)} (${esc(match.margin)})">M${match.match}<br>${esc(match.opponent)}</div>`,
@@ -1208,7 +1278,7 @@ function renderTitleRun() {
             </div>
 
             ${
-              tr.results.playoffs
+              !simAnimating && tr.results.playoffs
                 ? `
               <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">
                 <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid ${tr.results.playoffs.q1.won ? 'var(--exact-edge)' : 'var(--line)'};">
@@ -1239,7 +1309,7 @@ function renderTitleRun() {
                     : ''
                 }
               </div>
-              <div class="mono" style="margin-top:10px;font-size:0.8rem;color:var(--accent);">Season MVP Core: ${esc(tr.results.playoffs.mvp)}</div>
+              <div class="mono" style="margin-top:10px;font-size:0.8rem;color:var(--accent);">Season MVP: ${esc(tr.results.playoffs.mvp)}</div>
             `
                 : ''
             }
@@ -1251,14 +1321,39 @@ function renderTitleRun() {
     </div>
   `;
 
-  document.getElementById('tr-spin')?.addEventListener('click', async () => {
-    try {
-      const res = await api.titlerunSpin();
-      store.titlerun = res.state;
+  viewport.querySelectorAll('[data-cand]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.trSelectedCandidate = Number(btn.dataset.cand);
       sfx.click();
       renderTitleRun();
+    });
+  });
+
+  document.getElementById('tr-spin')?.addEventListener('click', async () => {
+    try {
+      store.trSpinning = true;
+      renderTitleRun();
+      const reelTeams = ['CSK 2011', 'MI 2020', 'RCB 2016', 'KKR 2024', 'SRH 2016', 'RR 2008', 'GT 2022'];
+      let step = 0;
+      const ticker = setInterval(() => {
+        const el = document.getElementById('tr-spin-label');
+        if (el) el.textContent = reelTeams[step % reelTeams.length];
+        sfx.click();
+        step += 1;
+      }, 75);
+
+      const res = await api.titlerunSpin();
+      setTimeout(() => {
+        clearInterval(ticker);
+        store.trSpinning = false;
+        store.titlerun = res.state;
+        store.trSelectedCandidate = res.state.current?.candidates?.[0]?.playerId ?? null;
+        renderTitleRun();
+      }, 420);
     } catch (err) {
+      store.trSpinning = false;
       toast(err.message, 'error');
+      renderTitleRun();
     }
   });
 
@@ -1277,9 +1372,11 @@ function renderTitleRun() {
 
   viewport.querySelectorAll('[data-slot]').forEach((el) => {
     el.addEventListener('click', async () => {
+      if (store.trSpinning) return;
       try {
-        const res = await api.titlerunAssign(Number(el.dataset.slot));
+        const res = await api.titlerunAssign(Number(el.dataset.slot), store.trSelectedCandidate);
         store.titlerun = res.state;
+        store.trSelectedCandidate = res.state.current?.candidates?.[0]?.playerId ?? null;
         sfx.success();
         renderTitleRun();
       } catch (err) {
@@ -1306,23 +1403,57 @@ function renderTitleRun() {
     try {
       const res = await api.titlerunSimulate();
       store.titlerun = res.state;
-      handleEnvelope(res);
-      if (res.state.results?.wonFinal) {
-        sfx.roar();
-        launchConfetti();
-      } else {
-        sfx.click();
-      }
+      store.trSimShown = 1;
       renderTitleRun();
+
+      const total = res.state.results?.log?.length || 14;
+      const timer = setInterval(() => {
+        if (store.route !== 'titlerun' || store.trSimShown === null || store.trSimShown >= total) {
+          clearInterval(timer);
+          if (store.trSimShown !== null && store.trSimShown >= total) {
+            store.trSimShown = null;
+            handleEnvelope(res);
+            if (res.state.results?.wonFinal) {
+              sfx.roar();
+              launchConfetti();
+            }
+            renderTitleRun();
+          }
+          return;
+        }
+        store.trSimShown += 1;
+        sfx.click();
+        renderTitleRun();
+      }, 130);
     } catch (err) {
       toast(err.message, 'error');
     }
+  });
+
+  document.getElementById('tr-skip-sim')?.addEventListener('click', () => {
+    store.trSimShown = null;
+    if (tr.results?.wonFinal) {
+      sfx.roar();
+      launchConfetti();
+    }
+    renderTitleRun();
+  });
+
+  document.getElementById('tr-share')?.addEventListener('click', () => {
+    const outcome = tr.results.wonFinal ? 'IPL Champions' : tr.results.qualified ? 'Playoffs' : 'League Stage';
+    const capName = tr.slots[tr.captainSlot]?.card?.name || '';
+    const line = `DUGOUTDLE Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nXI OVR: ${m.totalOvr} | Cap: ${capName}\n` +
+      tr.results.log.map((x) => (x.won ? '🟩' : '🟥')).join('');
+    navigator.clipboard?.writeText(line);
+    toast('Dynasty scorecard copied to clipboard', 'success');
   });
 
   document.getElementById('tr-reset')?.addEventListener('click', async () => {
     try {
       const res = await api.titlerunReset();
       store.titlerun = res.state;
+      store.trSimShown = null;
+      store.trSelectedCandidate = res.state.current?.candidates?.[0]?.playerId ?? null;
       sfx.click();
       renderTitleRun();
     } catch (err) {

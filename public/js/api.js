@@ -43,8 +43,8 @@ export const api = {
   titlerun: () => request('/api/titlerun'),
   titlerunSpin: () => request('/api/titlerun/spin', { method: 'POST' }),
   titlerunBoost: () => request('/api/titlerun/boost', { method: 'POST' }),
-  titlerunAssign: (slot) =>
-    request('/api/titlerun/assign', { method: 'POST', body: JSON.stringify({ slot }) }),
+  titlerunAssign: (slot, playerId) =>
+    request('/api/titlerun/assign', { method: 'POST', body: JSON.stringify({ slot, playerId }) }),
   titlerunCaptain: (slot) =>
     request('/api/titlerun/captain', { method: 'POST', body: JSON.stringify({ slot }) }),
   titlerunSimulate: () => request('/api/titlerun/simulate', { method: 'POST' }),

@@ -646,7 +646,16 @@ gameRouter.post('/daily/trivia/answer', (req, res) => {
 // ---------------------------------------------------------------------------
 function loadTitleRun(userId) {
   const row = sql('SELECT state, day, awarded FROM title_runs WHERE user_id = ?').get(userId);
-  return row ? { run: JSON.parse(row.state), day: row.day } : null;
+  if (!row) return null;
+  const parsed = JSON.parse(row.state);
+  const validShape =
+    Array.isArray(parsed?.slots) &&
+    parsed.slots.length === 11 &&
+    (parsed.current === null || Array.isArray(parsed.current?.candidates));
+  if (!validShape) {
+    return { run: newTitleRun(), day: row.day, resetOld: true };
+  }
+  return { run: parsed, day: row.day };
 }
 
 function saveTitleRun(userId, run, day) {
@@ -688,13 +697,14 @@ gameRouter.post('/titlerun/spin', (req, res) => {
 
 gameRouter.post('/titlerun/assign', (req, res) => {
   const slot = int(req.body?.slot);
+  const playerId = int(req.body?.playerId);
   if (slot === null) return fail(res, 400, 'Pick a squad slot.');
 
   const day = todayIST();
   const stored = loadTitleRun(req.user.id);
   const run = stored?.run ?? newTitleRun();
 
-  const applied = assignSlot(run, slot);
+  const applied = assignSlot(run, slot, playerId);
   if (applied.error) return fail(res, 400, applied.error);
   saveTitleRun(req.user.id, run, stored?.day ?? null);
   res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
@@ -765,7 +775,7 @@ gameRouter.post('/titlerun/boost', (req, res) => {
   const outcome = tx(() => {
     const spent = spendCoins(req.user.id, day, 'titlerun-reroll', 25);
     if (!spent.ok) return { error: spent.error };
-    run.rerolls += 2;
+    run.rerolls += 3;
     saveTitleRun(req.user.id, run, stored?.day ?? null);
     return { run };
   });
@@ -774,7 +784,7 @@ gameRouter.post('/titlerun/boost', (req, res) => {
   res.json(
     titleEnvelope(req.user.id, outcome.run, day, {
       maxRerolls: MAX_REROLLS,
-      notice: '+2 Reel Re-rolls added (-25 CR)',
+      notice: '+3 Reel Re-rolls added (-25 CR)',
     }),
   );
 });
