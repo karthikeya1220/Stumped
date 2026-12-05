@@ -31,16 +31,12 @@ npm --prefix web install
 npm --prefix api run seed
 ```
 
-### 3. Run in Development
+### 3. Run in Development (Single Command)
 ```bash
-# Terminal 1 — Express + MongoDB API (http://localhost:4000)
 cd app
-npm run dev:api
-
-# Terminal 2 — Next.js Web App (http://localhost:3001)
-cd app
-npm run dev:web
+npm run dev
 ```
+This starts MongoDB (if needed), the Express API (`http://localhost:4000`), and the Next.js app (`http://localhost:3001`) together.
 
 Open **http://localhost:3001**.
 

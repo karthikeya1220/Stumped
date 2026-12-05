@@ -1,11 +1,9 @@
 /**
- * Title Run Dynasty — spin the reel to land on a real IPL franchise + season
- * (e.g. CSK 2011, MI 2020, RCB 2016), pick a cricketer from that actual squad,
- * build an 11-player Playing XI with Role Fit & Chemistry, and simulate a
- * 14-match IPL season + Playoffs.
+ * Title Run Dynasty — powered by MongoDB PlayerSeason ratings & a 3-phase
+ * T20 scorecard simulation engine (Powerplay, Middle Overs, Death Overs).
  */
 import crypto from 'node:crypto';
-import { PLAYERS, SEASON_ROWS } from '../data/index.js';
+import { PLAYER_BY_ID, PLAYER_SEASONS, SEASON_ROWS } from '../data/index.js';
 
 export const SLOTS = [
   { key: 'opener1', name: 'Opener 1', roles: ['Batter', 'WK-Batter'] },
@@ -25,72 +23,48 @@ export const MAX_REROLLS = 5;
 const LEAGUE_MATCHES = 14;
 const PLAYOFF_SPOTS = 4;
 
-const CHAMPION_BY_YEAR = new Map();
+const VENUES = [
+  { name: 'Wankhede Stadium, Mumbai', pitch: 'Pace & Chase', runBoost: 8 },
+  { name: 'M. Chinnaswamy Stadium, Bengaluru', pitch: 'Batting Paradise', runBoost: 14 },
+  { name: 'MA Chidambaram Stadium, Chennai', pitch: 'Spin Grip', runBoost: -6 },
+  { name: 'Eden Gardens, Kolkata', pitch: 'True Bounce', runBoost: 6 },
+  { name: 'Narendra Modi Stadium, Ahmedabad', pitch: 'Balanced', runBoost: 4 },
+  { name: 'Rajiv Gandhi Intl Stadium, Hyderabad', pitch: 'Flat Deck', runBoost: 10 },
+  { name: 'Sawai Mansingh Stadium, Jaipur', pitch: 'Tactical', runBoost: 0 },
+];
+
 const TEAM_YEAR_POOL = [];
 
-function parseStints(player) {
-  const out = [];
-  for (const entry of player.path || []) {
-    const [yearsPart, teamPart] = entry.split(':').map((s) => s.trim());
-    if (!yearsPart || !teamPart) continue;
-    const nums = yearsPart.split(/[–-]/).map((n) => Number(n.trim()));
-    const start = nums[0];
-    const end = nums[1] ?? nums[0];
-    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-    for (let y = start; y <= end; y += 1) {
-      out.push({ team: teamPart, year: y });
-    }
-  }
-  if (!out.length) out.push({ team: player.currentTeam, year: player.debut });
-  return out;
-}
-
-function basePlayerRating(player) {
-  const runScore = Math.min(10, (player.runs || 0) / 650);
-  const wktScore = Math.min(10, (player.wickets || 0) / 18);
-  const expScore = Math.min(4, (player.matches || 0) / 60);
-  const titleScore = Math.min(3, (player.titles || 0) * 0.6);
-  const capScore = player.captain ? 1 : 0;
-  return Math.min(97, Math.max(78, Math.round(74 + runScore + wktScore + expScore + titleScore + capScore)));
-}
-
 export function initTitleRunPool() {
-  CHAMPION_BY_YEAR.clear();
-  for (const s of SEASON_ROWS) {
-    CHAMPION_BY_YEAR.set(Number(s.season), s.champion);
-  }
-
   const map = new Map();
-  for (const player of PLAYERS) {
-    const seenKey = new Set();
-    for (const stint of parseStints(player)) {
-      const key = `${stint.team}:${stint.year}`;
-      if (seenKey.has(key)) continue;
-      seenKey.add(key);
-      if (!map.has(key)) {
-        map.set(key, {
-          team: stint.team,
-          year: stint.year,
-          champion: CHAMPION_BY_YEAR.get(stint.year) === stint.team,
-          players: [],
-        });
-      }
-      const champion = CHAMPION_BY_YEAR.get(stint.year) === stint.team;
-      map.get(key).players.push({
-        playerId: player.id,
-        name: player.name,
-        country: player.country,
-        role: player.role,
-        team: stint.team,
-        year: stint.year,
-        label: `${stint.team} ${stint.year}`,
-        champion,
-        rating: Math.min(99, basePlayerRating(player) + (champion ? 2 : 0)),
-        matches: player.matches,
-        runs: player.runs,
-        wickets: player.wickets,
+  for (const ps of PLAYER_SEASONS) {
+    const p = PLAYER_BY_ID.get(ps.playerId);
+    if (!p) continue;
+    const key = `${ps.team}:${ps.season}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        team: ps.team,
+        year: ps.season,
+        champion: Boolean(ps.isChampion),
+        players: [],
       });
     }
+    map.get(key).players.push({
+      playerId: p.id,
+      name: p.name,
+      country: p.country,
+      role: p.role,
+      team: ps.team,
+      year: ps.season,
+      label: `${ps.team} ${ps.season}`,
+      champion: Boolean(ps.isChampion),
+      isOrangeCap: Boolean(ps.isOrangeCap),
+      isPurpleCap: Boolean(ps.isPurpleCap),
+      rating: ps.rating,
+      matches: p.matches,
+      runs: p.runs,
+      wickets: p.wickets,
+    });
   }
 
   TEAM_YEAR_POOL.length = 0;
@@ -110,10 +84,7 @@ function drawReelStop(excludeIds = new Set(), prevLabel = null) {
 
   const available = picked.players.filter((p) => !excludeIds.has(p.playerId));
   const pool = available.length ? available : picked.players;
-  // Sort by rating desc with slight shuffle so top stars + hidden gems appear
-  const candidates = [...pool]
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 4);
+  const candidates = [...pool].sort((a, b) => b.rating - a.rating).slice(0, 4);
 
   return {
     team: picked.team,
@@ -224,21 +195,69 @@ export function assignSlot(run, slotIndex, playerId = null) {
   return { slotIndex, complete };
 }
 
-function simT20Match(winProb) {
-  const won = crypto.randomInt(0, 1000) / 1000 < winProb;
-  const baseRuns = 165 + crypto.randomInt(0, 48);
-  const diff = 4 + crypto.randomInt(0, 32);
-  const myScore = won ? baseRuns : Math.max(120, baseRuns - diff);
-  const oppScore = won ? Math.max(120, baseRuns - diff) : baseRuns;
-  const myWkts = crypto.randomInt(2, 9);
-  const oppWkts = crypto.randomInt(3, 10);
-  const margin = won ? `Won by ${myScore - oppScore} runs` : `Lost by ${oppScore - myScore} runs`;
+function simPhaseMatch(run, metrics, opponent, matchIdx) {
+  const venue = VENUES[(matchIdx + crypto.randomInt(0, VENUES.length)) % VENUES.length];
+  const slots = run.slots.map((s) => s.card);
+
+  const ppBat = (slots[0].rating + slots[1].rating + slots[2].rating) / 3;
+  const midBat = (slots[3].rating + slots[4].rating + slots[6].rating + slots[7].rating) / 4;
+  const deathBat = (slots[5].rating + slots[6].rating + slots[7].rating) / 3;
+  const bowlAvg = (slots[8].rating + slots[9].rating + slots[10].rating) / 3;
+
+  const bonus = metrics.fitBonus + metrics.chemistryBonus + metrics.captainBonus;
+
+  const ppRuns = Math.max(34, Math.round(42 + (ppBat - 75) * 0.7 + venue.runBoost * 0.3 + crypto.randomInt(-8, 16)));
+  const ppWkts = crypto.randomInt(0, 3);
+
+  const midRuns = Math.max(52, Math.round(62 + (midBat - 75) * 0.8 + bonus * 0.7 + venue.runBoost * 0.4 + crypto.randomInt(-10, 18)));
+  const midWkts = crypto.randomInt(1, 4);
+
+  const deathRuns = Math.max(36, Math.round(45 + (deathBat - 75) * 0.75 + bonus * 0.6 + venue.runBoost * 0.3 + crypto.randomInt(-8, 18)));
+  const deathWkts = crypto.randomInt(0, 4);
+
+  const myTotal = ppRuns + midRuns + deathRuns;
+  const myWkts = Math.min(10, ppWkts + midWkts + deathWkts);
+
+  // Opponent target adjusted by our bowling strength
+  const oppBase = 166 + venue.runBoost - Math.round((bowlAvg - 80) * 0.75) - Math.round(bonus * 0.8);
+  const oppTotal = Math.max(122, oppBase + crypto.randomInt(-22, 26));
+  const oppWkts = Math.min(10, Math.max(3, 5 + Math.round((bowlAvg - 80) / 5) + crypto.randomInt(-2, 4)));
+
+  const won = myTotal > oppTotal || (myTotal === oppTotal && metrics.totalOvr >= 85);
+  const diff = Math.abs(myTotal - oppTotal);
+  const margin = diff === 0 ? (won ? 'Won Super Over' : 'Lost Super Over') : won ? `Won by ${diff} runs` : `Lost by ${diff} runs`;
+
+  // Pick Top Batter (weighted toward top 6 + all-rounders)
+  const batters = slots.slice(0, 8);
+  const topBatCard = batters[crypto.randomInt(0, 5)] || batters[0];
+  const topBatRuns = Math.min(myTotal - 20, Math.max(24, Math.round(myTotal * (0.26 + crypto.randomInt(0, 14) / 100))));
+  const topBatBalls = Math.max(14, Math.round(topBatRuns / (1.35 + crypto.randomInt(0, 45) / 100)));
+
+  // Pick Top Bowler (weighted toward bowlers + all-rounders)
+  const bowlers = slots.slice(6, 11);
+  const topBowlCard = bowlers[crypto.randomInt(0, bowlers.length)];
+  const topBowlWkts = Math.min(oppWkts, Math.max(1, crypto.randomInt(1, 5)));
+  const topBowlRuns = Math.max(14, Math.round(oppTotal * 0.16) + crypto.randomInt(-5, 9));
+
+  const potm = topBatRuns >= 55 || topBowlWkts < 3 ? `${topBatCard.name} (${topBatRuns} off ${topBatBalls})` : `${topBowlCard.name} (${topBowlWkts}/${topBowlRuns})`;
+
   return {
+    opponent,
+    venue: venue.name,
+    pitch: venue.pitch,
     won,
-    myScore: `${myScore}/${myWkts}`,
-    oppScore: `${oppScore}/${oppWkts}`,
-    runDiff: myScore - oppScore,
+    myScore: `${myTotal}/${myWkts}`,
+    oppScore: `${oppTotal}/${oppWkts}`,
+    runDiff: myTotal - oppTotal,
     margin,
+    phases: {
+      pp: `${ppRuns}/${ppWkts}`,
+      mid: `${midRuns}/${midWkts}`,
+      death: `${deathRuns}/${deathWkts}`,
+    },
+    topBatter: { playerId: topBatCard.playerId, name: topBatCard.name, runs: topBatRuns, balls: topBatBalls },
+    topBowler: { playerId: topBowlCard.playerId, name: topBowlCard.name, wickets: topBowlWkts, runs: topBowlRuns },
+    potm,
   };
 }
 
@@ -247,27 +266,26 @@ export function simulateSeason(run) {
   if (!run.slots.every((slot) => slot.card !== null)) return { error: 'Fill all 11 Playing XI slots first.' };
 
   const metrics = computeSquadMetrics(run);
-  const average = metrics.totalOvr;
-  const winProbability = Math.min(0.88, Math.max(0.45, (average - 75) / 25));
-
   const rivals = ['CSK', 'MI', 'RCB', 'KKR', 'SRH', 'RR', 'GT', 'DC', 'PBKS', 'LSG'];
   const log = [];
   let wins = 0;
   let totalRunDiff = 0;
 
+  const runTallies = new Map();
+  const wktTallies = new Map();
+
+  const trackLeaders = (sim) => {
+    runTallies.set(sim.topBatter.name, (runTallies.get(sim.topBatter.name) ?? 0) + sim.topBatter.runs);
+    wktTallies.set(sim.topBowler.name, (wktTallies.get(sim.topBowler.name) ?? 0) + sim.topBowler.wickets);
+  };
+
   for (let match = 1; match <= LEAGUE_MATCHES; match += 1) {
     const opponent = rivals[(match * 3) % rivals.length];
-    const sim = simT20Match(winProbability);
+    const sim = simPhaseMatch(run, metrics, opponent, match);
     if (sim.won) wins += 1;
     totalRunDiff += sim.runDiff;
-    log.push({
-      match,
-      opponent,
-      won: sim.won,
-      myScore: sim.myScore,
-      oppScore: sim.oppScore,
-      margin: sim.margin,
-    });
+    trackLeaders(sim);
+    log.push({ match, ...sim });
   }
 
   const nrr = Number((totalRunDiff / (LEAGUE_MATCHES * 20)).toFixed(2));
@@ -279,28 +297,34 @@ export function simulateSeason(run) {
 
   if (qualified) {
     const q1Opp = rivals[crypto.randomInt(0, rivals.length)];
-    const q1Sim = simT20Match(winProbability);
+    const q1Sim = simPhaseMatch(run, metrics, q1Opp, 15);
+    trackLeaders(q1Sim);
+
     const q2Opp = rivals[(rivals.indexOf(q1Opp) + 2) % rivals.length];
-    const q2Sim = q1Sim.won ? null : simT20Match(winProbability);
+    const q2Sim = q1Sim.won ? null : simPhaseMatch(run, metrics, q2Opp, 16);
+    if (q2Sim) trackLeaders(q2Sim);
+
     const reachedFinal = q1Sim.won || Boolean(q2Sim?.won);
     const finalOpp = rivals[(rivals.indexOf(q1Opp) + 4) % rivals.length];
-    const finalSim = reachedFinal ? simT20Match(winProbability) : null;
+    const finalSim = reachedFinal ? simPhaseMatch(run, metrics, finalOpp, 17) : null;
+    if (finalSim) trackLeaders(finalSim);
     wonFinal = Boolean(finalSim?.won);
 
-    const mvpSlot = run.slots.reduce((best, cur) =>
-      cur.card.rating > best.card.rating ? cur : best,
-    );
+    const mvpSlot = run.slots.reduce((best, cur) => (cur.card.rating > best.card.rating ? cur : best));
 
     playoffs = {
-      q1: { opponent: q1Opp, ...q1Sim },
-      q2: q2Sim ? { opponent: q2Opp, ...q2Sim } : null,
-      final: finalSim ? { opponent: finalOpp, ...finalSim } : null,
+      q1: q1Sim,
+      q2: q2Sim,
+      final: finalSim,
       mvp: `${mvpSlot.card.name} (${mvpSlot.card.label})`,
     };
   }
 
+  const orangeEntry = [...runTallies.entries()].sort((a, b) => b[1] - a[1])[0];
+  const purpleEntry = [...wktTallies.entries()].sort((a, b) => b[1] - a[1])[0];
+
   run.results = {
-    average,
+    average: metrics.totalOvr,
     baseOvr: metrics.baseOvr,
     fitBonus: metrics.fitBonus,
     chemistryBonus: metrics.chemistryBonus,
@@ -312,6 +336,8 @@ export function simulateSeason(run) {
     qualified,
     wonFinal,
     lostFinal: qualified && !wonFinal,
+    orangeCap: orangeEntry ? { name: orangeEntry[0], runs: orangeEntry[1] } : null,
+    purpleCap: purpleEntry ? { name: purpleEntry[0], wickets: purpleEntry[1] } : null,
     log,
     playoffs,
   };

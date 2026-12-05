@@ -135,6 +135,20 @@ const metaRecordSchema = new Schema({
   value: { type: Schema.Types.Mixed, required: true },
 });
 
+const playerSeasonSchema = new Schema({
+  playerId: { type: Number, required: true, index: true },
+  name: { type: String, required: true },
+  team: { type: String, required: true },
+  season: { type: Number, required: true, index: true },
+  rating: { type: Number, required: true },
+  isChampion: { type: Boolean, default: false },
+  isOrangeCap: { type: Boolean, default: false },
+  isPurpleCap: { type: Boolean, default: false },
+  isPotmFinal: { type: Boolean, default: false },
+});
+playerSeasonSchema.index({ playerId: 1, team: 1, season: 1 }, { unique: true });
+playerSeasonSchema.index({ team: 1, season: 1 });
+
 export const User = mongoose.models.User || mongoose.model('User', userSchema);
 export const Session = mongoose.models.Session || mongoose.model('Session', sessionSchema);
 export const DailyRun = mongoose.models.DailyRun || mongoose.model('DailyRun', dailyRunSchema);
@@ -147,3 +161,4 @@ export const Player = mongoose.models.Player || mongoose.model('Player', playerS
 export const Season = mongoose.models.Season || mongoose.model('Season', seasonSchema);
 export const TriviaQuestion = mongoose.models.TriviaQuestion || mongoose.model('TriviaQuestion', triviaSchema);
 export const MetaRecord = mongoose.models.MetaRecord || mongoose.model('MetaRecord', metaRecordSchema);
+export const PlayerSeason = mongoose.models.PlayerSeason || mongoose.model('PlayerSeason', playerSeasonSchema);

@@ -4,6 +4,7 @@
   "private": true,
   "description": "STUMPED — Daily IPL Cricket Games (MERN + Next.js)",
   "scripts": {
+    "dev": "node dev.mjs",
     "dev:api": "npm --prefix api run dev",
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",

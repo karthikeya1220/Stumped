@@ -13,6 +13,7 @@ export default function TitleRunPage() {
   const [spinning, setSpinning] = useState(false);
   const [spinLabel, setSpinLabel] = useState('SPINNING...');
   const [simShown, setSimShown] = useState<number | null>(null);
+  const [selectedMatch, setSelectedMatch] = useState<number | null>(null);
 
   useEffect(() => {
     api.titlerun().then((res) => {
@@ -170,12 +171,16 @@ export default function TitleRunPage() {
                           sfx.click();
                         }}
                       >
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.name}</div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--ink-2)' }}>
-                            {c.role} · {c.country}
-                          </div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                          {c.name}{' '}
+                          {c.isOrangeCap && <span className="status-chip active" style={{ marginLeft: 4 }}>Orange Cap</span>}
+                          {c.isPurpleCap && <span className="status-chip won" style={{ marginLeft: 4 }}>Purple Cap</span>}
                         </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--ink-2)' }}>
+                          {c.role} · {c.country}
+                        </div>
+                      </div>
                         <span className="mono" style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '0.86rem' }}>
                           OVR {c.rating}
                         </span>
@@ -409,17 +414,75 @@ export default function TitleRunPage() {
 
               <div className="match-log">
                 {visibleLog.map((match: any) => (
-                  <div
+                  <button
                     key={match.match}
+                    type="button"
                     className={`match-pip ${match.won ? 'win' : 'loss'}`}
+                    style={{
+                      cursor: 'pointer',
+                      outline: selectedMatch === match.match ? '2px solid var(--accent)' : undefined,
+                    }}
                     title={`${match.myScore} vs ${match.oppScore} (${match.margin})`}
+                    onClick={() => setSelectedMatch(selectedMatch === match.match ? null : match.match)}
                   >
                     M{match.match}
                     <br />
                     {match.opponent}
-                  </div>
+                  </button>
                 ))}
               </div>
+
+              {(() => {
+                const activeMatch =
+                  visibleLog.find((x: any) => x.match === selectedMatch) ||
+                  (!simAnimating ? visibleLog[visibleLog.length - 1] : null);
+                if (!activeMatch || !activeMatch.phases) return null;
+                return (
+                  <div style={{ marginTop: 14, padding: 14, borderRadius: 'var(--radius)', background: 'var(--base)', border: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                      <strong style={{ fontSize: '0.92rem' }}>
+                        Match {activeMatch.match} vs {activeMatch.opponent} · {activeMatch.myScore} vs {activeMatch.oppScore} ({activeMatch.margin})
+                      </strong>
+                      <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-3)' }}>
+                        {activeMatch.venue} · {activeMatch.pitch}
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, fontSize: '0.82rem' }}>
+                      <div>
+                        <span style={{ color: 'var(--ink-3)' }}>Powerplay (1–6):</span>{' '}
+                        <strong className="mono">{activeMatch.phases.pp}</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: 'var(--ink-3)' }}>Middle (7–15):</span>{' '}
+                        <strong className="mono">{activeMatch.phases.mid}</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: 'var(--ink-3)' }}>Death (16–20):</span>{' '}
+                        <strong className="mono">{activeMatch.phases.death}</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: 'var(--ink-3)' }}>POTM:</span>{' '}
+                        <strong style={{ color: 'var(--accent)' }}>{activeMatch.potm}</strong>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {!simAnimating && (state.results.orangeCap || state.results.purpleCap) && (
+                <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {state.results.orangeCap && (
+                    <span className="status-chip active">
+                      XI Orange Cap: {state.results.orangeCap.name} ({state.results.orangeCap.runs} runs)
+                    </span>
+                  )}
+                  {state.results.purpleCap && (
+                    <span className="status-chip won">
+                      XI Purple Cap: {state.results.purpleCap.name} ({state.results.purpleCap.wickets} wkts)
+                    </span>
+                  )}
+                </div>
+              )}
 
               {!simAnimating && state.results.playoffs && (
                 <>
