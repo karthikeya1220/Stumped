@@ -6,13 +6,14 @@ import { launchConfetti, sfx } from '@/lib/audio';
 import { useApp } from '@/components/AppProvider';
 import { PlayerSearch } from '@/components/PlayerSearch';
 
-function ClueTile({ label, clue, isDir = false }: { label: string; clue: any; isDir?: boolean }) {
+function ClueTile({ label, clue, isDir = false, closeLabel }: { label: string; clue: any; isDir?: boolean; closeLabel?: string }) {
   const cls = clue.state === 'exact' ? 'tile-exact' : clue.state === 'close' ? 'tile-close' : 'tile-miss';
   return (
     <div className={`wordle-tile ${cls}`}>
       <span>{label}</span>
       {isDir && clue.dir === 'up' && <span className="tile-sub">↑ Higher</span>}
       {isDir && clue.dir === 'down' && <span className="tile-sub">↓ Lower</span>}
+      {!isDir && clue.state === 'close' && closeLabel && <span className="tile-sub">{closeLabel}</span>}
     </div>
   );
 }
@@ -22,7 +23,14 @@ export default function WordlePage() {
   const [state, setState] = useState<any>(null);
 
   useEffect(() => {
-    api.wordle().then((res) => {
+    const infinite = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'infinite';
+    api.wordle().then(async (res) => {
+      if (infinite && res.state?.status !== 'playing') {
+        const next = await api.wordleNew();
+        setState(next.state);
+        handleEnvelope(next);
+        return;
+      }
       setState(res.state);
       handleEnvelope(res);
     });
@@ -75,7 +83,9 @@ export default function WordlePage() {
               </span>
             )}
           </h1>
-          <p className="page-subtitle">Guess the mystery cricketer in {state.maxGuesses} tries. Press / to search.</p>
+          <p className="page-subtitle">
+            Guess the mystery cricketer in {state.maxGuesses} tries. Press / to search. Amber Team = target played for this franchise earlier.
+          </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div className="mono" style={{ fontSize: '0.9rem', color: 'var(--ink-2)' }}>
@@ -205,7 +215,7 @@ export default function WordlePage() {
                 </div>
                 <ClueTile label={g.player.country} clue={g.clue.nation} />
                 <ClueTile label={g.player.role} clue={g.clue.role} />
-                <ClueTile label={g.player.team} clue={g.clue.team} />
+                <ClueTile label={g.player.team} clue={g.clue.team} closeLabel="Former" />
                 <ClueTile label={String(g.player.debut)} clue={g.clue.debut} isDir />
                 <ClueTile label={String(g.player.titles)} clue={g.clue.titles} isDir />
                 <ClueTile label={String(g.player.matches)} clue={g.clue.matches} isDir />

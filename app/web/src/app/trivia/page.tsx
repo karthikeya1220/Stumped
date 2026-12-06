@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
 import { useApp } from '@/components/AppProvider';
+import { copyShareText, formatTriviaShare } from '@/lib/share';
 
 export default function TriviaPage() {
   const { handleEnvelope, toast } = useApp();
@@ -78,18 +79,23 @@ export default function TriviaPage() {
               <p style={{ color: 'var(--ink-2)', margin: '0 0 18px' }}>
                 Best streak: {state.bestStreak} · Correct: {state.answers.filter((a: any) => a.correct).length}/{state.total}
               </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={async () => {
-                  const res = await api.triviaNew();
-                  setState(res.state);
-                  handleEnvelope(res);
-                  sfx.click();
-                }}
-              >
-                Play New Game
-              </button>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="btn" onClick={() => copyShareText(formatTriviaShare(state), toast)}>
+                  Share Result
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const res = await api.triviaNew();
+                    setState(res.state);
+                    handleEnvelope(res);
+                    sfx.click();
+                  }}
+                >
+                  Play New Game
+                </button>
+              </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {state.questions.map((q: any, idx: number) => {

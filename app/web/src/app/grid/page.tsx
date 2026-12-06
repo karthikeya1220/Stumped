@@ -6,6 +6,7 @@ import { launchConfetti, sfx } from '@/lib/audio';
 import { useApp } from '@/components/AppProvider';
 import { PlayerSearch } from '@/components/PlayerSearch';
 import { TeamPill } from '@/lib/icons';
+import { copyShareText, formatGridShare } from '@/lib/share';
 
 export default function GridPage() {
   const { handleEnvelope, toast } = useApp();
@@ -13,7 +14,14 @@ export default function GridPage() {
   const [activeCell, setActiveCell] = useState<number | null>(null);
 
   useEffect(() => {
-    api.grid().then((res) => {
+    const infinite = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'infinite';
+    api.grid().then(async (res) => {
+      if (infinite && res.state?.status !== 'playing') {
+        const next = await api.gridNew();
+        setState(next.state);
+        handleEnvelope(next);
+        return;
+      }
       setState(res.state);
       handleEnvelope(res);
     });
@@ -114,18 +122,23 @@ export default function GridPage() {
               Reveal Answers
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={async () => {
-                const res = await api.gridNew();
-                setState(res.state);
-                handleEnvelope(res);
-                sfx.click();
-              }}
-            >
-              Play New Game
-            </button>
+            <>
+              <button type="button" className="btn" onClick={() => copyShareText(formatGridShare(state), toast)}>
+                Share Result
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={async () => {
+                  const res = await api.gridNew();
+                  setState(res.state);
+                  handleEnvelope(res);
+                  sfx.click();
+                }}
+              >
+                Play New Game
+              </button>
+            </>
           )}
         </div>
       </div>
