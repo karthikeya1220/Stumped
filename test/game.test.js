@@ -40,6 +40,12 @@ test('wordleClue and submitWordleGuess handle exact match and duplicate guard', 
   assert.equal(exactClue.nation.state, 'exact');
   assert.equal(exactClue.team.state, 'exact');
   assert.equal(MAX_GUESSES, 6);
+
+  // Team yellow only fires when target actually played for guess.currentTeam
+  const kohli = { country: 'India', role: 'Batter', currentTeam: 'RCB', teams: ['RCB'], debut: 2008, titles: 0, matches: 250 };
+  const multiTeam = { country: 'India', role: 'Batter', currentTeam: 'PBKS', teams: ['RCB', 'PBKS'], debut: 2013, titles: 0, matches: 160 };
+  assert.equal(wordleClue(multiTeam, kohli).team.state, 'miss'); // Kohli never played for PBKS
+  assert.equal(wordleClue(kohli, multiTeam).team.state, 'close'); // multiTeam formerly played for RCB
 });
 
 test('3x3 grid boards are solvable and enforce unique players', () => {

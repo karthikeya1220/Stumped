@@ -20,16 +20,14 @@ const relation = (diff, window) => {
 
 export function wordleClue(guess, target) {
   const teamExact = guess.currentTeam === target.currentTeam;
-  const formerTeam =
-    !teamExact &&
-    (guess.teams.includes(target.currentTeam) || target.teams.includes(guess.currentTeam));
+  const targetPlayedForGuessTeam = !teamExact && target.teams.includes(guess.currentTeam);
 
   return {
     nation: guess.country === target.country ? { state: 'exact' } : { state: 'miss' },
     role: guess.role === target.role ? { state: 'exact' } : { state: 'miss' },
     team: teamExact
       ? { state: 'exact' }
-      : formerTeam
+      : targetPlayedForGuessTeam
         ? { state: 'close' }
         : { state: 'miss' },
     debut: relation(target.debut - guess.debut, DEBUT_WINDOW),
