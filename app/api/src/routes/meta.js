@@ -21,6 +21,19 @@ metaRouter.get('/hub', async (req, res, next) => {
     const summary = await dailySummary(req.user._id, day);
     const completedCount = Object.values(summary).filter((m) => m.finished).length;
     const sweepClaimed = Boolean(await Sweep.exists({ userId: req.user._id, day }));
+    const topUsers = await User.find({ $or: [{ dp: { $gt: 0 } }, { _id: req.user._id }] })
+      .sort({ dp: -1, xp: -1, streak: -1 })
+      .limit(5)
+      .lean();
+    const topStandings = topUsers.map((u, idx) => ({
+      rank: idx + 1,
+      handle: u.handle,
+      isGuest: Boolean(u.isGuest),
+      isYou: String(u._id) === String(req.user._id),
+      dp: u.dp,
+      streak: u.streak,
+      ...levelFor(u.xp),
+    }));
 
     res.json({
       day,
@@ -33,6 +46,7 @@ metaRouter.get('/hub', async (req, res, next) => {
       quests: await questsWithProgress(req.user._id, day),
       history: await historyFor(req.user._id, day, 7),
       modeTotals: await modeTotals(req.user._id),
+      topStandings,
       headline: puzzles.headline,
       rosterSize: PLAYERS.length,
       teams: TEAM_META,
