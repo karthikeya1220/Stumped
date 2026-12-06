@@ -1123,7 +1123,6 @@ function renderTitleRun() {
                         <div style="font-weight:700;font-size:0.88rem;color:var(--ink);">${esc(c.name)}</div>
                         <div style="font-size:0.74rem;color:var(--ink-2);">${esc(c.role)} · ${esc(c.country)}</div>
                       </div>
-                      <span class="mono" style="font-weight:700;color:var(--accent);font-size:0.86rem;">OVR ${c.rating}</span>
                     </button>
                   `;
                   })
@@ -1144,22 +1143,14 @@ function renderTitleRun() {
             : ''
         }
 
-        <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
-          <div>
-            <div style="font-size:0.7rem;color:var(--ink-3);">Base</div>
-            <div class="mono" style="font-weight:700;font-size:0.95rem;">${m.baseOvr || '--'}</div>
-          </div>
+        <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;">
           <div>
             <div style="font-size:0.7rem;color:var(--ink-3);">Role Fit</div>
-            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--exact-edge);">+${m.fitBonus}</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--exact-edge);">${m.fitCount || 0}/11</div>
           </div>
           <div>
-            <div style="font-size:0.7rem;color:var(--ink-3);">Chem</div>
-            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--sky);">+${m.chemistryBonus}</div>
-          </div>
-          <div>
-            <div style="font-size:0.7rem;color:var(--ink-3);">XI OVR</div>
-            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--accent);">${m.totalOvr || '--'}</div>
+            <div style="font-size:0.7rem;color:var(--ink-3);">Chemistry Links</div>
+            <div class="mono" style="font-weight:700;font-size:0.95rem;color:var(--sky);">${(m.chemistryPairs || []).length}</div>
           </div>
         </div>
 
@@ -1175,7 +1166,7 @@ function renderTitleRun() {
             ${
               m.chemistryPairs.length
                 ? m.chemistryPairs
-                    .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count} (+${p.count - 1} OVR)</span>`)
+                    .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count}</span>`)
                     .join('')
                 : '<span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Stack same-team players for Chemistry</span>'
             }
@@ -1215,7 +1206,6 @@ function renderTitleRun() {
                     slot.card
                       ? `${teamPill(slot.card.team)}
                          <span class="mono" style="font-size:0.78rem;color:var(--ink-2);">${slot.card.year}</span>
-                         <span class="mono" style="color:var(--accent);font-weight:700;font-size:0.86rem;">${slot.card.rating}</span>
                          ${
                            !tr.results && !isCap
                              ? `<button type="button" class="btn btn-ghost" data-cap="${idx}" style="padding:3px 7px;font-size:0.72rem;">Cap</button>`
@@ -1442,7 +1432,7 @@ function renderTitleRun() {
   document.getElementById('tr-share')?.addEventListener('click', () => {
     const outcome = tr.results.wonFinal ? 'IPL Champions' : tr.results.qualified ? 'Playoffs' : 'League Stage';
     const capName = tr.slots[tr.captainSlot]?.card?.name || '';
-    const line = `DUGOUTDLE Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nXI OVR: ${m.totalOvr} | Cap: ${capName}\n` +
+    const line = `DUGOUTDLE Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nCap: ${capName}\n` +
       tr.results.log.map((x) => (x.won ? '🟩' : '🟥')).join('');
     navigator.clipboard?.writeText(line);
     toast('Dynasty scorecard copied to clipboard', 'success');

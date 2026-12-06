@@ -84,7 +84,10 @@ function drawReelStop(excludeIds = new Set(), prevLabel = null) {
 
   const available = picked.players.filter((p) => !excludeIds.has(p.playerId));
   const pool = available.length ? available : picked.players;
-  const candidates = [...pool].sort((a, b) => b.rating - a.rating).slice(0, 4);
+  const sorted = [...pool].sort((a, b) => b.rating - a.rating);
+  const first = sorted[0];
+  const second = sorted.find((p) => p.playerId !== first.playerId && p.role !== first.role) || sorted[1];
+  const candidates = second ? [first, second] : [first];
 
   return {
     team: picked.team,
@@ -345,18 +348,32 @@ export function simulateSeason(run) {
   return { results: run.results };
 }
 
+function sanitizeCard(card) {
+  if (!card) return null;
+  const { rating: _rating, ...rest } = card;
+  return rest;
+}
+
 export function titleRunPayload(run) {
   const metrics = computeSquadMetrics(run);
   return {
     rerolls: run.rerolls,
     captainSlot: run.captainSlot ?? 0,
-    metrics,
-    current: run.current,
+    metrics: {
+      fitCount: metrics.fitCount,
+      chemistryPairs: metrics.chemistryPairs,
+    },
+    current: run.current
+      ? {
+          ...run.current,
+          candidates: (run.current.candidates || []).map(sanitizeCard),
+        }
+      : null,
     slots: run.slots.map((slot, index) => ({
       key: slot.key,
       name: SLOTS[index].name,
       roles: SLOTS[index].roles,
-      card: slot.card ?? null,
+      card: sanitizeCard(slot.card),
     })),
     results: run.results,
     status: run.status,

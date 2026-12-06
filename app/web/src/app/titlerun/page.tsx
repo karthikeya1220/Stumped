@@ -27,7 +27,7 @@ export default function TitleRunPage() {
 
   const allFilled = state.slots.every((s: any) => s.card !== null);
   const filledCount = state.slots.filter((s: any) => s.card !== null).length;
-  const m = state.metrics || { baseOvr: 0, fitBonus: 0, chemistryBonus: 0, totalOvr: 0, chemistryPairs: [] };
+  const m = state.metrics || { fitCount: 0, chemistryPairs: [] };
   const candidates = state.current?.candidates || [];
   const activeCandidate = candidates.find((c: any) => c.playerId === selectedCandidate) || candidates[0] || null;
 
@@ -181,9 +181,6 @@ export default function TitleRunPage() {
                           {c.role} · {c.country}
                         </div>
                       </div>
-                        <span className="mono" style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '0.86rem' }}>
-                          OVR {c.rating}
-                        </span>
                       </button>
                     );
                   })}
@@ -218,22 +215,14 @@ export default function TitleRunPage() {
             </button>
           )}
 
-          <div style={{ padding: 12, borderRadius: 'var(--radius)', background: 'var(--base)', border: '1px solid var(--line)', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 6, textAlign: 'center' }}>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>Base</div>
-              <div className="mono" style={{ fontWeight: 700 }}>{m.baseOvr || '--'}</div>
-            </div>
+          <div style={{ padding: 12, borderRadius: 'var(--radius)', background: 'var(--base)', border: '1px solid var(--line)', display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 8, textAlign: 'center' }}>
             <div>
               <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>Role Fit</div>
-              <div className="mono" style={{ fontWeight: 700, color: 'var(--exact-edge)' }}>+{m.fitBonus}</div>
+              <div className="mono" style={{ fontWeight: 700, color: 'var(--exact-edge)' }}>{m.fitCount || 0}/11</div>
             </div>
             <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>Chem</div>
-              <div className="mono" style={{ fontWeight: 700, color: 'var(--sky)' }}>+{m.chemistryBonus}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>XI OVR</div>
-              <div className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{m.totalOvr || '--'}</div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>Chemistry Links</div>
+              <div className="mono" style={{ fontWeight: 700, color: 'var(--sky)' }}>{m.chemistryPairs?.length || 0}</div>
             </div>
           </div>
 
@@ -251,7 +240,7 @@ export default function TitleRunPage() {
               {m.chemistryPairs.length ? (
                 m.chemistryPairs.map((p: any) => (
                   <span key={p.team} className="status-chip won">
-                    {p.team} ×{p.count} (+{p.count - 1} OVR)
+                    {p.team} ×{p.count}
                   </span>
                 ))
               ) : (
@@ -312,9 +301,6 @@ export default function TitleRunPage() {
                         <TeamPill code={slot.card.team} />
                         <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-2)' }}>
                           {slot.card.year}
-                        </span>
-                        <span className="mono" style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.86rem' }}>
-                          {slot.card.rating}
                         </span>
                         {!state.results && !isCap && (
                           <button
@@ -400,7 +386,7 @@ export default function TitleRunPage() {
                         const outcome = state.results.wonFinal ? 'IPL Champions' : state.results.qualified ? 'Playoffs' : 'League Stage';
                         const capName = state.slots[state.captainSlot]?.card?.name || '';
                         const line =
-                          `STUMPED Title Run Dynasty · ${state.results.wins}W-${state.results.losses}L (${outcome})\nXI OVR: ${m.totalOvr} | Cap: ${capName}\n` +
+                          `STUMPED Title Run Dynasty · ${state.results.wins}W-${state.results.losses}L (${outcome})\nCap: ${capName}\n` +
                           state.results.log.map((x: any) => (x.won ? '🟩' : '🟥')).join('');
                         navigator.clipboard?.writeText(line);
                         toast('Dynasty scorecard copied to clipboard', 'success');
