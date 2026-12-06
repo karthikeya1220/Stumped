@@ -26,25 +26,11 @@ async function ensureMongo() {
   }
 }
 
-function launch(label, cwd, args) {
-  const child = spawn('npm', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
-  const prefix = (chunk, stream) => {
-    for (const line of String(chunk).split('\n')) {
-      if (line) stream.write(`[${label}] ${line}\n`);
-    }
-  };
-  child.stdout.on('data', (c) => prefix(c, process.stdout));
-  child.stderr.on('data', (c) => prefix(c, process.stderr));
-  return child;
-}
-
 await ensureMongo();
 
-const api = launch('api', path.join(root, 'api'), ['run', 'dev']);
-const web = launch('web', path.join(root, 'web'), ['run', 'dev']);
+const web = spawn('npm', ['run', 'dev'], { cwd: path.join(root, 'web'), stdio: 'inherit', env: process.env });
 
 const shutdown = () => {
-  api.kill('SIGTERM');
   web.kill('SIGTERM');
   process.exit(0);
 };
@@ -52,16 +38,6 @@ const shutdown = () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-api.on('exit', (code) => {
-  if (code && code !== 0) {
-    web.kill('SIGTERM');
-    process.exit(code);
-  }
-});
-
 web.on('exit', (code) => {
-  if (code && code !== 0) {
-    api.kill('SIGTERM');
-    process.exit(code);
-  }
+  process.exit(code ?? 0);
 });
