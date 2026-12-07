@@ -50,8 +50,8 @@ authRouter.post('/register', (req, res) => {
     guestId: req.user.is_guest ? req.user.id : null,
   });
 
-  startSession(res, user.id);
-  res.json({ user: publicUser(user) });
+  const sessionToken = startSession(res, user.id);
+  res.json({ user: publicUser(user), sessionToken });
 });
 
 authRouter.post('/login', (req, res) => {
@@ -63,13 +63,13 @@ authRouter.post('/login', (req, res) => {
   const account = login({ email, password, currentUser: req.user });
   if (!account) return fail(res, 401, 'Invalid email or password.');
 
-  startSession(res, account.id);
-  res.json({ user: publicUser(account) });
+  const sessionToken = startSession(res, account.id);
+  res.json({ user: publicUser(account), sessionToken });
 });
 
 authRouter.post('/logout', (req, res) => {
   endSession(req, res);
   const guest = createGuest();
-  startSession(res, guest.id);
-  res.json({ user: publicUser(guest) });
+  const sessionToken = startSession(res, guest.id);
+  res.json({ user: publicUser(guest), sessionToken });
 });

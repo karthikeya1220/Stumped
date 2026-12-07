@@ -67,8 +67,17 @@ function clearCookieHeader() {
   return parts.join('; ');
 }
 
+function sessionTokenFromRequest(req) {
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  return parseCookies(req.headers.cookie)[SESSION_COOKIE];
+}
+
 export function userFromRequest(req) {
-  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const token = sessionTokenFromRequest(req);
   if (!token) return null;
   const hash = tokenHash(token);
   const row = sql(
@@ -96,11 +105,12 @@ export function startSession(res, userId) {
     expires,
   );
   res.setHeader('Set-Cookie', cookieHeader(token, expires));
+  res.setHeader('X-Session-Token', token);
   return token;
 }
 
 export function endSession(req, res) {
-  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const token = sessionTokenFromRequest(req);
   if (token) sql('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token));
   res.setHeader('Set-Cookie', clearCookieHeader());
 }
