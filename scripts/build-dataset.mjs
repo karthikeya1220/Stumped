@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds DUGOUTDLE's game data from the official Cricsheet IPL ball-by-ball
+ * Builds Stumped's game data from the official Cricsheet IPL ball-by-ball
  * dataset (the same source Kaggle's "IPL Complete Dataset" is built from).
  *
  *   curl -O https://cricsheet.org/downloads/ipl_json.zip

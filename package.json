@@ -1,8 +1,8 @@
 {
-  "name": "dugoutdle",
+  "name": "Stumped",
   "version": "1.0.0",
   "private": true,
-  "description": "DUGOUTDLE — a daily IPL cricket games platform with a server-authoritative puzzle engine, accounts, streaks, quests and leaderboards.",
+  "description": "Stumped — a daily IPL cricket games platform with a server-authoritative puzzle engine, accounts, streaks, quests and leaderboards.",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"
@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
     "test": "node --test test/"
   },
   "dependencies": {

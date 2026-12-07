@@ -1,6 +1,6 @@
 class SoundEngine {
   constructor() {
-    this.enabled = localStorage.getItem('dugoutdle_sound') !== '0';
+    this.enabled = localStorage.getItem('Stumped_sound') !== '0';
     this.ctx = null;
   }
 
@@ -10,13 +10,13 @@ class SoundEngine {
       if (AudioCtx) this.ctx = new AudioCtx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(() => { });
     }
   }
 
   toggle() {
     this.enabled = !this.enabled;
-    localStorage.setItem('dugoutdle_sound', this.enabled ? '1' : '0');
+    localStorage.setItem('Stumped_sound', this.enabled ? '1' : '0');
     if (this.enabled) this.click();
     return this.enabled;
   }

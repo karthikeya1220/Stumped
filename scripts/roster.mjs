@@ -1,5 +1,5 @@
 /**
- * Curated DUGOUTDLE roster.
+ * Curated Stumped roster.
  *
  * `key` is the Cricsheet scorecard name used to join the official ball-by-ball
  * dataset; every run, wicket, appearance, debut season, stint and title is

@@ -1,7 +1,13 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const webOutDir = path.join(ROOT, 'web', 'out');
+const defaultPublicDir = fs.existsSync(path.join(webOutDir, 'index.html'))
+  ? webOutDir
+  : path.join(ROOT, 'public');
 
 const flag = (name, fallback = false) => {
   const raw = process.env[name];
@@ -11,8 +17,8 @@ const flag = (name, fallback = false) => {
 
 export const config = {
   port: Number(process.env.PORT ?? 3000),
-  dbPath: process.env.DB_PATH ?? path.join(ROOT, 'data', 'dugoutdle.db'),
-  publicDir: path.join(ROOT, 'public'),
+  dbPath: process.env.DB_PATH ?? path.join(ROOT, 'data', 'Stumped.db'),
+  publicDir: process.env.PUBLIC_DIR ?? defaultPublicDir,
   sessionDays: Number(process.env.SESSION_DAYS ?? 30),
   secureCookies: flag('COOKIE_SECURE', process.env.NODE_ENV === 'production'),
   trustProxy: flag('TRUST_PROXY', false),

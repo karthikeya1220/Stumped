@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DUGOUTDLE — Locked Design Token System
+   Stumped — Locked Design Token System
    Aesthetic: Stadium Broadcast Editorial
    ========================================================================== */
 
@@ -9,69 +9,84 @@
   --font-text: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --step--1: 0.8rem;     /* 12.8px */
-  --step-0:  1rem;       /* 16px */
-  --step-1:  1.25rem;    /* 20px */
-  --step-2:  1.563rem;   /* 25px */
-  --step-3:  1.953rem;   /* 31.25px */
-  --step-4:  2.441rem;   /* 39px */
-  --step-5:  3.052rem;   /* 48.8px */
+  --step--1: 0.8rem;
+  /* 12.8px */
+  --step-0: 1rem;
+  /* 16px */
+  --step-1: 1.25rem;
+  /* 20px */
+  --step-2: 1.563rem;
+  /* 25px */
+  --step-3: 1.953rem;
+  /* 31.25px */
+  --step-4: 2.441rem;
+  /* 39px */
+  --step-5: 3.052rem;
+  /* 48.8px */
 
   /* SPACE — 4px base unit */
-  --space-3xs: 0.25rem;  /* 4px */
-  --space-2xs: 0.5rem;   /* 8px */
-  --space-xs:  0.75rem;  /* 12px */
-  --space-s:   1rem;     /* 16px */
-  --space-m:   1.5rem;   /* 24px */
-  --space-l:   2rem;     /* 32px */
-  --space-xl:  3rem;     /* 48px */
-  --space-2xl: 4.5rem;   /* 72px */
+  --space-3xs: 0.25rem;
+  /* 4px */
+  --space-2xs: 0.5rem;
+  /* 8px */
+  --space-xs: 0.75rem;
+  /* 12px */
+  --space-s: 1rem;
+  /* 16px */
+  --space-m: 1.5rem;
+  /* 24px */
+  --space-l: 2rem;
+  /* 32px */
+  --space-xl: 3rem;
+  /* 48px */
+  --space-2xl: 4.5rem;
+  /* 72px */
 
   /* COLOR — Stadium Midnight & Championship Gold */
-  --base:        #070E1E;
-  --surface:     #0E1A33;
-  --surface-2:   #152546;
-  --surface-3:   #1B2F59;
+  --base: #070E1E;
+  --surface: #0E1A33;
+  --surface-2: #152546;
+  --surface-3: #1B2F59;
 
-  --ink:         #F8FAFC;
-  --ink-2:       #A3B8D8;
-  --ink-3:       #6E84A8;
+  --ink: #F8FAFC;
+  --ink-2: #A3B8D8;
+  --ink-3: #6E84A8;
 
-  --line:        #1F3561;
+  --line: #1F3561;
   --line-strong: #2F4D87;
 
   /* Primary Accent (<10% of visible surface) */
-  --accent:      #F5A623;
-  --accent-ink:  #070E1E;
+  --accent: #F5A623;
+  --accent-ink: #070E1E;
   --accent-soft: rgba(245, 166, 35, 0.14);
 
   /* Broadcast Secondary Signal */
-  --sky:         #4F91CD;
-  --sky-soft:    rgba(79, 145, 205, 0.15);
+  --sky: #4F91CD;
+  --sky-soft: rgba(79, 145, 205, 0.15);
 
   /* Semantic Clue & Outcome Signals */
-  --exact:       #16A34A;
-  --exact-edge:  #22C55E;
-  --close:       #D97706;
-  --close-edge:  #F59E0B;
-  --miss:        #243554;
-  --miss-edge:   #374E78;
-  --danger:      #DC2626;
+  --exact: #16A34A;
+  --exact-edge: #22C55E;
+  --close: #D97706;
+  --close-edge: #F59E0B;
+  --miss: #243554;
+  --miss-edge: #374E78;
+  --danger: #DC2626;
   --danger-soft: rgba(220, 38, 38, 0.14);
 
   /* FORM — Locked geometry */
-  --radius-sm:   4px;
-  --radius:      8px;
+  --radius-sm: 4px;
+  --radius: 8px;
   --radius-pill: 999px;
 
   /* SHADOW — Two-tier depth only */
   --shadow-near: 0 2px 8px rgba(3, 7, 18, 0.45);
-  --shadow-far:  0 16px 40px -8px rgba(2, 6, 16, 0.72);
+  --shadow-far: 0 16px 40px -8px rgba(2, 6, 16, 0.72);
 
   /* MOTION — Three durations, two easings */
   --dur-fast: 120ms;
-  --dur:      220ms;
+  --dur: 220ms;
   --dur-slow: 420ms;
-  --ease:     cubic-bezier(0.2, 0, 0, 1);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }

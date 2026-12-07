@@ -118,9 +118,8 @@ function updateHUD() {
   const claimable = (store.hub?.quests || []).filter((q) => q.ready && !q.claimed).length;
   const chalBtn = document.querySelector('[data-route="challenges"]');
   if (chalBtn) {
-    chalBtn.innerHTML = `${icons.bolt(15)}<span>Quests</span>${
-      claimable > 0 ? `<span class="nav-badge">${claimable}</span>` : ''
-    }`;
+    chalBtn.innerHTML = `${icons.bolt(15)}<span>Quests</span>${claimable > 0 ? `<span class="nav-badge">${claimable}</span>` : ''
+      }`;
   }
 }
 
@@ -458,9 +457,9 @@ function renderHub() {
 
     <section class="modes-grid">
       ${modes
-        .map((m) => {
-          const info = m.key === 'titlerun' ? null : hub.summary[m.key];
-          return `
+      .map((m) => {
+        const info = m.key === 'titlerun' ? null : hub.summary[m.key];
+        return `
             <button type="button" class="mode-card ${m.featured ? 'featured' : ''}" data-open-mode="${m.key}">
               <div>
                 <div class="mode-card-top">
@@ -478,8 +477,8 @@ function renderHub() {
               ${m.featured ? '<span class="btn btn-primary" style="pointer-events:none;">Enter Pitch</span>' : ''}
             </button>
           `;
-        })
-        .join('')}
+      })
+      .join('')}
     </section>
 
     <section class="panel" style="padding:20px;">
@@ -489,15 +488,15 @@ function renderHub() {
       </div>
       <div class="history-strip">
         ${hub.history
-          .map(
-            (d) => `
+      .map(
+        (d) => `
           <div class="history-day ${d.completed >= 4 ? 'full' : ''}">
             <div class="history-day-count">${d.completed}/4</div>
             <div class="history-day-label">${esc(d.day.slice(5))}</div>
           </div>
         `,
-          )
-          .join('')}
+      )
+      .join('')}
       </div>
     </section>
   `;
@@ -558,40 +557,35 @@ function renderWordle() {
         <div class="mono" style="font-size:0.9rem;color:var(--ink-2);">
           Attempts left: <strong style="color:var(--accent);">${w.attemptsLeft}/${w.maxGuesses}</strong>
         </div>
-        ${
-          !ended
-            ? `<button class="btn" type="button" id="wordle-hint-btn">Scout Hint (30 CR)</button>`
-            : ''
-        }
+        ${!ended
+      ? `<button class="btn" type="button" id="wordle-hint-btn">Scout Hint (30 CR)</button>`
+      : ''
+    }
       </div>
     </div>
 
     <div class="panel" style="padding:20px;">
       <div id="wordle-search-slot"></div>
 
-      ${
-        deduction.confirmed.length || deduction.ruledOut.length
-          ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center;">
+      ${deduction.confirmed.length || deduction.ruledOut.length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center;">
                ${deduction.confirmed
-                 .map(([k, v]) => `<span class="status-chip won">${esc(k)}: ${esc(v)}</span>`)
-                 .join('')}
+        .map(([k, v]) => `<span class="status-chip won">${esc(k)}: ${esc(v)}</span>`)
+        .join('')}
                ${deduction.ruledOut
-                 .map((v) => `<span class="status-chip">Not ${esc(v)}</span>`)
-                 .join('')}
+        .map((v) => `<span class="status-chip">Not ${esc(v)}</span>`)
+        .join('')}
              </div>`
-          : ''
-      }
+      : ''
+    }
 
-      ${
-        ended
-          ? `
-        <div style="margin-top:16px;padding:16px;border-radius:var(--radius);border:1px solid ${
-          w.status === 'won' ? 'var(--exact-edge)' : 'var(--danger)'
-        };background:${w.status === 'won' ? 'rgba(22,163,74,0.12)' : 'var(--danger-soft)'};display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      ${ended
+      ? `
+        <div style="margin-top:16px;padding:16px;border-radius:var(--radius);border:1px solid ${w.status === 'won' ? 'var(--exact-edge)' : 'var(--danger)'
+      };background:${w.status === 'won' ? 'rgba(22,163,74,0.12)' : 'var(--danger-soft)'};display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
-            <div class="display" style="font-size:1.5rem;">${
-              w.status === 'won' ? `Solved in ${w.guesses.length}/${w.maxGuesses}` : `Out of guesses — ${esc(w.target?.name)}`
-            }</div>
+            <div class="display" style="font-size:1.5rem;">${w.status === 'won' ? `Solved in ${w.guesses.length}/${w.maxGuesses}` : `Out of guesses — ${esc(w.target?.name)}`
+      }</div>
             <div style="font-size:0.88rem;color:var(--ink-2);">
               ${esc(w.target?.name)} · ${esc(w.target?.country)} · ${esc(w.target?.role)} · ${esc(w.target?.team)} · ${w.target?.matches} caps
             </div>
@@ -602,8 +596,8 @@ function renderWordle() {
           </div>
         </div>
       `
-          : ''
-      }
+      : ''
+    }
 
       <div class="wordle-board">
         <div class="wordle-head">
@@ -615,15 +609,14 @@ function renderWordle() {
           <span>Titles</span>
           <span>Matches</span>
         </div>
-        ${
-          w.guesses.length === 0
-            ? `<div style="padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:var(--radius);">Search for any IPL cricketer above to start your innings.</div>`
-            : w.guesses
-                .map((g, idx) => {
-                  const isNew = idx === w.guesses.length - 1 && w.guesses.length > store.lastWordleCount;
-                  const p = g.player;
-                  const c = g.clue;
-                  return `
+        ${w.guesses.length === 0
+      ? `<div style="padding:28px;text-align:center;color:var(--ink-3);border:1px dashed var(--line);border-radius:var(--radius);">Search for any IPL cricketer above to start your innings.</div>`
+      : w.guesses
+        .map((g, idx) => {
+          const isNew = idx === w.guesses.length - 1 && w.guesses.length > store.lastWordleCount;
+          const p = g.player;
+          const c = g.clue;
+          return `
                   <div class="wordle-row ${isNew ? 'is-new' : ''}">
                     <div class="wordle-name-cell">
                       <div style="font-weight:700;font-size:0.92rem;">${esc(p.name)}</div>
@@ -637,9 +630,9 @@ function renderWordle() {
                     ${renderClueTile(String(p.matches), c.matches, true)}
                   </div>
                 `;
-                })
-                .join('')
-        }
+        })
+        .join('')
+    }
       </div>
     </div>
   `;
@@ -701,7 +694,7 @@ function renderWordle() {
       ['nation', 'role', 'team', 'debut', 'titles', 'matches']
         .map((k) => (c[k].state === 'exact' ? '🟩' : c[k].state === 'close' ? '🟨' : '⬛'))
         .join('');
-    const text = `DUGOUTDLE Wordle (${w.day}) ${w.status === 'won' ? w.guesses.length : 'X'}/${w.maxGuesses}\n` +
+    const text = `Stumped Wordle (${w.day}) ${w.status === 'won' ? w.guesses.length : 'X'}/${w.maxGuesses}\n` +
       w.guesses.map((g) => emojiRow(g.clue)).join('\n');
     navigator.clipboard?.writeText(text);
     toast('Match summary copied to clipboard', 'success');
@@ -764,17 +757,15 @@ function renderGrid() {
           Lives: <strong style="color:var(--accent);">${g.lives}/${g.maxLives}</strong> · Filled: <strong>${g.filled}/9</strong>
           ${g.immaculateScore !== null ? ` · Avg Rarity: <strong style="color:var(--sky);">${g.immaculateScore}%</strong>` : ''}
         </div>
-        ${
-          !ended && g.lives < g.maxLives
-            ? `<button class="btn" type="button" id="grid-life-btn">+1 Life (40 CR)</button>`
-            : ''
-        }
-        ${
-          !ended
-            ? `<button class="btn btn-ghost" type="button" id="grid-reveal-btn">Reveal Answers</button>`
-            : `<button class="btn" type="button" id="grid-share-btn">${icons.share(15)} Share Grid</button>
+        ${!ended && g.lives < g.maxLives
+      ? `<button class="btn" type="button" id="grid-life-btn">+1 Life (40 CR)</button>`
+      : ''
+    }
+        ${!ended
+      ? `<button class="btn btn-ghost" type="button" id="grid-reveal-btn">Reveal Answers</button>`
+      : `<button class="btn" type="button" id="grid-share-btn">${icons.share(15)} Share Grid</button>
                <button class="btn btn-primary" type="button" id="grid-new-btn">${icons.refresh(15)} Play New Game</button>`
-        }
+    }
       </div>
     </div>
 
@@ -786,31 +777,31 @@ function renderGrid() {
         </div>
         ${g.cols.map((col) => `<div class="grid-axis">${esc(col)}</div>`).join('')}
         ${g.rows
-          .map((row, r) => {
-            const cellsHtml = [0, 1, 2]
-              .map((c) => {
-                const idx = r * 3 + c;
-                const cell = g.cells[idx];
-                if (cell) {
-                  const cls = cell.auto ? 'revealed' : 'filled';
-                  return `
+      .map((row, r) => {
+        const cellsHtml = [0, 1, 2]
+          .map((c) => {
+            const idx = r * 3 + c;
+            const cell = g.cells[idx];
+            if (cell) {
+              const cls = cell.auto ? 'revealed' : 'filled';
+              return `
                     <div class="grid-cell ${cls}">
                       <div style="font-weight:700;font-size:0.86rem;line-height:1.2;">${esc(cell.player.name)}</div>
                       ${teamPill(cell.player.team)}
                       ${cell.rarity !== null && cell.rarity !== undefined ? `<span class="mono" style="font-size:0.7rem;color:var(--ink-2);">${cell.rarity}% pick</span>` : ''}
                     </div>
                   `;
-                }
-                return `
+            }
+            return `
                   <button type="button" class="grid-cell" data-cell="${idx}" ${ended ? 'disabled' : ''}>
                     <span style="color:var(--ink-3);font-size:0.8rem;font-weight:600;">${ended ? 'Empty' : `Square ${idx + 1}`}</span>
                   </button>
                 `;
-              })
-              .join('');
-            return `<div class="grid-axis">${esc(row)}</div>${cellsHtml}`;
           })
-          .join('')}
+          .join('');
+        return `<div class="grid-axis">${esc(row)}</div>${cellsHtml}`;
+      })
+      .join('')}
       </div>
     </div>
   `;
@@ -864,7 +855,7 @@ function renderGrid() {
         })
         .join(''),
     );
-    navigator.clipboard?.writeText(`DUGOUTDLE 3×3 Grid (${g.day}) ${g.filled}/9\n${rows.join('\n')}`);
+    navigator.clipboard?.writeText(`Stumped 3×3 Grid (${g.day}) ${g.filled}/9\n${rows.join('\n')}`);
     toast('Grid summary copied to clipboard', 'success');
   });
 }
@@ -893,22 +884,19 @@ function renderPath() {
         ${Array.from({ length: p.hidden }, () => `<div class="path-node locked">Locked Stint</div>`).join('')}
       </div>
 
-      ${
-        p.clue
-          ? `<div style="margin-bottom:16px;padding:10px 14px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent);font-size:0.88rem;">
+      ${p.clue
+      ? `<div style="margin-bottom:16px;padding:10px 14px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid var(--accent);font-size:0.88rem;">
                <strong>Scout Clue:</strong> ${esc(p.clue.country)} · ${esc(p.clue.role)}
              </div>`
-          : ''
-      }
+      : ''
+    }
 
       <div id="path-search-slot"></div>
 
-      ${
-        ended
-          ? `
-        <div style="margin-top:16px;padding:16px;border-radius:var(--radius);border:1px solid ${
-          p.status === 'won' ? 'var(--exact-edge)' : 'var(--danger)'
-        };background:${p.status === 'won' ? 'rgba(22,163,74,0.12)' : 'var(--danger-soft)'};display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      ${ended
+      ? `
+        <div style="margin-top:16px;padding:16px;border-radius:var(--radius);border:1px solid ${p.status === 'won' ? 'var(--exact-edge)' : 'var(--danger)'
+      };background:${p.status === 'won' ? 'rgba(22,163,74,0.12)' : 'var(--danger-soft)'};display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
             <div class="display" style="font-size:1.5rem;">${p.status === 'won' ? 'Timeline Decoded' : 'Out of Tries'}</div>
             <div style="color:var(--ink-2);font-size:0.9rem;">Answer: <strong>${esc(p.target?.name)}</strong> (${esc(p.target?.country)}, ${esc(p.target?.role)})</div>
@@ -916,8 +904,8 @@ function renderPath() {
           <button class="btn btn-primary" type="button" id="path-new-btn">${icons.refresh(15)} Play New Game</button>
         </div>
       `
-          : ''
-      }
+      : ''
+    }
     </div>
   `;
 
@@ -977,9 +965,8 @@ function renderTrivia() {
     </div>
 
     <div class="panel" style="padding:24px;">
-      ${
-        done
-          ? `
+      ${done
+      ? `
         <div style="text-align:center;padding:16px 0 24px;">
           <h2 class="display" style="margin:0 0 8px;font-size:2.2rem;">Innings Complete — ${t.score} pts</h2>
           <p style="color:var(--ink-2);margin:0 0 18px;">Best streak: ${t.bestStreak} · Correct: ${t.answers.filter((a) => a.correct).length}/${t.total}</p>
@@ -987,46 +974,44 @@ function renderTrivia() {
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
           ${t.questions
-            .map((q, idx) => {
-              const ans = t.answers[idx];
-              return `
-              <div style="padding:14px;border-radius:var(--radius);background:var(--base);border:1px solid ${
-                ans?.correct ? 'var(--exact-edge)' : 'var(--danger)'
-              };">
+        .map((q, idx) => {
+          const ans = t.answers[idx];
+          return `
+              <div style="padding:14px;border-radius:var(--radius);background:var(--base);border:1px solid ${ans?.correct ? 'var(--exact-edge)' : 'var(--danger)'
+            };">
                 <div style="font-weight:700;margin-bottom:4px;">${idx + 1}. ${esc(q.q)}</div>
                 <div style="font-size:0.85rem;color:var(--ink-2);">Answer: <strong>${esc(q.options[ans.answerIndex])}</strong> · ${esc(ans.explanation)}</div>
               </div>
             `;
-            })
-            .join('')}
+        })
+        .join('')}
         </div>
       `
-          : `
+      : `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <span class="mono" style="font-size:0.8rem;color:var(--sky);font-weight:700;">Question ${t.index + 1} of ${t.total} · ${esc(currentQ.category)}</span>
         </div>
         <h2 style="margin:0;font-size:1.3rem;line-height:1.35;">${esc(currentQ.q)}</h2>
         <div class="trivia-options">
           ${currentQ.options
-            .map(
-              (opt, optIdx) => `
+        .map(
+          (opt, optIdx) => `
             <button type="button" class="trivia-option" data-choice="${optIdx}">
               <span class="option-key">${String.fromCharCode(65 + optIdx)}</span>
               <span>${esc(opt)}</span>
             </button>
           `,
-            )
-            .join('')}
+        )
+        .join('')}
         </div>
-        ${
-          lastAns
-            ? `<div style="margin-top:16px;padding:12px 14px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);font-size:0.86rem;color:var(--ink-2);">
+        ${lastAns
+        ? `<div style="margin-top:16px;padding:12px 14px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);font-size:0.86rem;color:var(--ink-2);">
                  Previous: <strong style="color:${lastAns.correct ? 'var(--exact-edge)' : '#FCA5A5'};">${lastAns.correct ? 'Correct' : 'Missed'}</strong> — ${esc(lastAns.explanation)}
                </div>`
-            : ''
-        }
-      `
+        : ''
       }
+      `
+    }
     </div>
   `;
 
@@ -1095,19 +1080,17 @@ function renderTitleRun() {
         <div class="era-reel" id="tr-reel-box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Franchise & Season Reel</span>
-            ${
-              tr.current && !store.trSpinning
-                ? `<span class="status-chip ${tr.current.champion ? 'won' : ''}">${tr.current.champion ? 'Champion Season' : 'Contender'}</span>`
-                : ''
-            }
+            ${tr.current && !store.trSpinning
+      ? `<span class="status-chip ${tr.current.champion ? 'won' : ''}">${tr.current.champion ? 'Champion Season' : 'Contender'}</span>`
+      : ''
+    }
           </div>
-          ${
-            store.trSpinning
-              ? `
+          ${store.trSpinning
+      ? `
             <div class="display" id="tr-spin-label" style="font-size:2.4rem;color:var(--accent);padding:18px 0;">SPINNING...</div>
           `
-              : tr.current
-                ? `
+      : tr.current
+        ? `
               <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:6px;">
                 ${teamPill(tr.current.team)}
                 <span class="mono" style="font-weight:700;color:var(--sky);font-size:1rem;">${tr.current.year}</span>
@@ -1115,9 +1098,9 @@ function renderTitleRun() {
               <div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;">Pick 1 player from ${esc(tr.current.label)}:</div>
               <div style="display:flex;flex-direction:column;gap:6px;text-align:left;">
                 ${candidates
-                  .map((c) => {
-                    const selected = activeCandidate?.playerId === c.playerId;
-                    return `
+          .map((c) => {
+            const selected = activeCandidate?.playerId === c.playerId;
+            return `
                     <button type="button" data-cand="${c.playerId}" class="era-slot ${selected ? 'filled' : ''}" style="padding:8px 10px;border-color:${selected ? 'var(--accent)' : 'var(--line)'};background:${selected ? 'var(--accent-soft)' : 'var(--surface)'};">
                       <div style="min-width:0;">
                         <div style="font-weight:700;font-size:0.88rem;color:var(--ink);">${esc(c.name)}</div>
@@ -1125,23 +1108,22 @@ function renderTitleRun() {
                       </div>
                     </button>
                   `;
-                  })
-                  .join('')}
+          })
+          .join('')}
               </div>
             `
-                : `<div style="color:var(--ink-3);padding:16px 0;">Playing XI Complete (11/11)</div>`
-          }
+        : `<div style="color:var(--ink-3);padding:16px 0;">Playing XI Complete (11/11)</div>`
+    }
         </div>
 
         <button class="btn" type="button" id="tr-spin" ${tr.rerolls <= 0 || tr.results || allFilled || store.trSpinning ? 'disabled' : ''}>
           Spin Reel (${tr.rerolls} re-rolls left)
         </button>
 
-        ${
-          !tr.results && !allFilled
-            ? `<button class="btn btn-ghost" type="button" id="tr-boost">Buy +3 Re-rolls (25 CR)</button>`
-            : ''
-        }
+        ${!tr.results && !allFilled
+      ? `<button class="btn btn-ghost" type="button" id="tr-boost">Buy +3 Re-rolls (25 CR)</button>`
+      : ''
+    }
 
         <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;">
           <div>
@@ -1163,26 +1145,24 @@ function renderTitleRun() {
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
           <h2 class="display" style="margin:0;font-size:1.55rem;">Playing XI (${filledCount}/11)</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${
-              m.chemistryPairs.length
-                ? m.chemistryPairs
-                    .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count}</span>`)
-                    .join('')
-                : '<span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Stack same-team players for Chemistry</span>'
-            }
+            ${m.chemistryPairs.length
+      ? m.chemistryPairs
+        .map((p) => `<span class="status-chip won">${esc(p.team)} ×${p.count}</span>`)
+        .join('')
+      : '<span class="mono" style="font-size:0.75rem;color:var(--ink-3);">Stack same-team players for Chemistry</span>'
+    }
           </div>
         </div>
 
         <div class="era-slots">
           ${tr.slots
-            .map((slot, idx) => {
-              const isCap = tr.captainSlot === idx;
-              const currentFits = activeCandidate && !slot.card && slot.roles.includes(activeCandidate.role);
-              const cardFits = slot.card && slot.roles.includes(slot.card.role);
-              return `
-              <div class="era-slot ${slot.card ? 'filled' : ''}" style="padding:10px 12px;cursor:${slot.card || tr.results ? 'default' : 'pointer'};${currentFits ? 'border-color:var(--sky);' : ''}" ${
-                !slot.card && !tr.results ? `data-slot="${idx}"` : ''
-              }>
+      .map((slot, idx) => {
+        const isCap = tr.captainSlot === idx;
+        const currentFits = activeCandidate && !slot.card && slot.roles.includes(activeCandidate.role);
+        const cardFits = slot.card && slot.roles.includes(slot.card.role);
+        return `
+              <div class="era-slot ${slot.card ? 'filled' : ''}" style="padding:10px 12px;cursor:${slot.card || tr.results ? 'default' : 'pointer'};${currentFits ? 'border-color:var(--sky);' : ''}" ${!slot.card && !tr.results ? `data-slot="${idx}"` : ''
+          }>
                 <div style="flex:1;min-width:0;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span class="mono" style="font-size:0.75rem;color:var(--ink-3);">${idx + 1}.</span>
@@ -1192,121 +1172,111 @@ function renderTitleRun() {
                     ${currentFits ? '<span class="mono" style="font-size:0.72rem;color:var(--sky);">Role Fit</span>' : ''}
                   </div>
                   <div style="font-size:0.8rem;color:var(--ink-2);margin-top:2px;">
-                    ${
-                      slot.card
-                        ? `<strong>${esc(slot.card.name)}</strong> · ${esc(slot.card.role)}`
-                        : activeCandidate
-                          ? `Lock <strong>${esc(activeCandidate.name)}</strong> here`
-                          : `Preferred: ${esc(slot.roles.join(' / '))}`
-                    }
+                    ${slot.card
+            ? `<strong>${esc(slot.card.name)}</strong> · ${esc(slot.card.role)}`
+            : activeCandidate
+              ? `Lock <strong>${esc(activeCandidate.name)}</strong> here`
+              : `Preferred: ${esc(slot.roles.join(' / '))}`
+          }
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                  ${
-                    slot.card
-                      ? `${teamPill(slot.card.team)}
+                  ${slot.card
+            ? `${teamPill(slot.card.team)}
                          <span class="mono" style="font-size:0.78rem;color:var(--ink-2);">${slot.card.year}</span>
-                         ${
-                           !tr.results && !isCap
-                             ? `<button type="button" class="btn btn-ghost" data-cap="${idx}" style="padding:3px 7px;font-size:0.72rem;">Cap</button>`
-                             : ''
-                         }`
-                      : `<span class="mono" style="font-size:0.76rem;color:var(--ink-3);">Lock Here</span>`
-                  }
+                         ${!tr.results && !isCap
+              ? `<button type="button" class="btn btn-ghost" data-cap="${idx}" style="padding:3px 7px;font-size:0.72rem;">Cap</button>`
+              : ''
+            }`
+            : `<span class="mono" style="font-size:0.76rem;color:var(--ink-3);">Lock Here</span>`
+          }
                 </div>
               </div>
             `;
-            })
-            .join('')}
+      })
+      .join('')}
         </div>
 
-        ${
-          tr.results
-            ? `
+        ${tr.results
+      ? `
           <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line);">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-              <h3 class="display" style="margin:0;font-size:1.75rem;color:${
-                simAnimating
-                  ? 'var(--sky)'
-                  : tr.results.wonFinal
-                    ? 'var(--accent)'
-                    : tr.results.qualified
-                      ? 'var(--sky)'
-                      : '#FCA5A5'
-              };">
-                ${
-                  simAnimating
-                    ? `Simulating Match ${shownCount}/${totalMatches}...`
-                    : tr.results.wonFinal
-                      ? tr.results.wins === 14
-                        ? 'Undefeated 14-0 IPL Champions'
-                        : 'IPL Champions'
-                      : tr.results.qualified
-                        ? 'Playoffs — Eliminated'
-                        : 'Missed Playoffs'
-                }
+              <h3 class="display" style="margin:0;font-size:1.75rem;color:${simAnimating
+        ? 'var(--sky)'
+        : tr.results.wonFinal
+          ? 'var(--accent)'
+          : tr.results.qualified
+            ? 'var(--sky)'
+            : '#FCA5A5'
+      };">
+                ${simAnimating
+        ? `Simulating Match ${shownCount}/${totalMatches}...`
+        : tr.results.wonFinal
+          ? tr.results.wins === 14
+            ? 'Undefeated 14-0 IPL Champions'
+            : 'IPL Champions'
+          : tr.results.qualified
+            ? 'Playoffs — Eliminated'
+            : 'Missed Playoffs'
+      }
               </h3>
               <div style="display:flex;align-items:center;gap:10px;">
                 <span class="mono" style="font-size:0.88rem;">
                   ${simAnimating ? `${liveWins}W–${liveLosses}L (${liveWins * 2} pts)` : `#${tr.results.tableRank} · ${tr.results.wins}W–${tr.results.losses}L (${tr.results.points} pts · NRR ${tr.results.nrr >= 0 ? '+' : ''}${tr.results.nrr})`}
                 </span>
-                ${
-                  simAnimating
-                    ? `<button type="button" class="btn btn-ghost" id="tr-skip-sim" style="padding:5px 10px;font-size:0.78rem;">Skip</button>`
-                    : `<button type="button" class="btn" id="tr-share" style="padding:6px 12px;font-size:0.8rem;">${icons.share(14)} Share Dynasty</button>`
-                }
+                ${simAnimating
+        ? `<button type="button" class="btn btn-ghost" id="tr-skip-sim" style="padding:5px 10px;font-size:0.78rem;">Skip</button>`
+        : `<button type="button" class="btn" id="tr-share" style="padding:6px 12px;font-size:0.8rem;">${icons.share(14)} Share Dynasty</button>`
+      }
               </div>
             </div>
 
             <div class="match-log">
               ${visibleLog
-                .map(
-                  (match) =>
-                    `<div class="match-pip ${match.won ? 'win' : 'loss'}" title="${esc(match.myScore)} vs ${esc(match.oppScore)} (${esc(match.margin)})">M${match.match}<br>${esc(match.opponent)}</div>`,
-                )
-                .join('')}
+        .map(
+          (match) =>
+            `<div class="match-pip ${match.won ? 'win' : 'loss'}" title="${esc(match.myScore)} vs ${esc(match.oppScore)} (${esc(match.margin)})">M${match.match}<br>${esc(match.opponent)}</div>`,
+        )
+        .join('')}
             </div>
 
-            ${
-              !simAnimating && tr.results.playoffs
-                ? `
+            ${!simAnimating && tr.results.playoffs
+        ? `
               <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">
                 <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid ${tr.results.playoffs.q1.won ? 'var(--exact-edge)' : 'var(--line)'};">
                   <div class="mono" style="font-size:0.72rem;color:var(--ink-3);">Qualifier 1 vs ${esc(tr.results.playoffs.q1.opponent)}</div>
                   <div style="font-weight:700;margin-top:4px;">${esc(tr.results.playoffs.q1.myScore)} vs ${esc(tr.results.playoffs.q1.oppScore)}</div>
                   <div style="font-size:0.78rem;color:${tr.results.playoffs.q1.won ? 'var(--exact-edge)' : '#FCA5A5'};">${esc(tr.results.playoffs.q1.margin)}</div>
                 </div>
-                ${
-                  tr.results.playoffs.q2
-                    ? `
+                ${tr.results.playoffs.q2
+          ? `
                   <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid ${tr.results.playoffs.q2.won ? 'var(--exact-edge)' : 'var(--line)'};">
                     <div class="mono" style="font-size:0.72rem;color:var(--ink-3);">Qualifier 2 vs ${esc(tr.results.playoffs.q2.opponent)}</div>
                     <div style="font-weight:700;margin-top:4px;">${esc(tr.results.playoffs.q2.myScore)} vs ${esc(tr.results.playoffs.q2.oppScore)}</div>
                     <div style="font-size:0.78rem;color:${tr.results.playoffs.q2.won ? 'var(--exact-edge)' : '#FCA5A5'};">${esc(tr.results.playoffs.q2.margin)}</div>
                   </div>
                 `
-                    : ''
-                }
-                ${
-                  tr.results.playoffs.final
-                    ? `
+          : ''
+        }
+                ${tr.results.playoffs.final
+          ? `
                   <div style="padding:12px;border-radius:var(--radius);background:var(--base);border:1px solid ${tr.results.playoffs.final.won ? 'var(--accent)' : 'var(--danger)'};">
                     <div class="mono" style="font-size:0.72rem;color:var(--accent);">IPL Final vs ${esc(tr.results.playoffs.final.opponent)}</div>
                     <div style="font-weight:700;margin-top:4px;">${esc(tr.results.playoffs.final.myScore)} vs ${esc(tr.results.playoffs.final.oppScore)}</div>
                     <div style="font-size:0.78rem;color:${tr.results.playoffs.final.won ? 'var(--accent)' : '#FCA5A5'};">${esc(tr.results.playoffs.final.margin)}</div>
                   </div>
                 `
-                    : ''
-                }
+          : ''
+        }
               </div>
               <div class="mono" style="margin-top:10px;font-size:0.8rem;color:var(--accent);">Season MVP: ${esc(tr.results.playoffs.mvp)}</div>
             `
-                : ''
-            }
+        : ''
+      }
           </div>
         `
-            : ''
-        }
+      : ''
+    }
       </div>
     </div>
   `;
@@ -1432,7 +1402,7 @@ function renderTitleRun() {
   document.getElementById('tr-share')?.addEventListener('click', () => {
     const outcome = tr.results.wonFinal ? 'IPL Champions' : tr.results.qualified ? 'Playoffs' : 'League Stage';
     const capName = tr.slots[tr.captainSlot]?.card?.name || '';
-    const line = `DUGOUTDLE Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nCap: ${capName}\n` +
+    const line = `Stumped Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nCap: ${capName}\n` +
       tr.results.log.map((x) => (x.won ? '🟩' : '🟥')).join('');
     navigator.clipboard?.writeText(line);
     toast('Dynasty scorecard copied to clipboard', 'success');
@@ -1467,8 +1437,8 @@ function renderChallenges() {
 
     <div class="panel">
       ${quests
-        .map(
-          (q) => `
+      .map(
+        (q) => `
         <div class="quest-row">
           <div>
             <div style="font-weight:700;font-size:1.02rem;">${esc(q.title)}</div>
@@ -1479,18 +1449,17 @@ function renderChallenges() {
           </div>
           <div style="display:flex;align-items:center;gap:12px;">
             <span class="mono" style="font-size:0.88rem;color:var(--ink-2);">${q.progress}/${q.target}</span>
-            ${
-              q.claimed
-                ? '<span class="status-chip won">Claimed</span>'
-                : q.ready
-                  ? `<button type="button" class="btn btn-primary" data-claim="${esc(q.id)}">Claim</button>`
-                  : '<span class="status-chip">In Progress</span>'
-            }
+            ${q.claimed
+            ? '<span class="status-chip won">Claimed</span>'
+            : q.ready
+              ? `<button type="button" class="btn btn-primary" data-claim="${esc(q.id)}">Claim</button>`
+              : '<span class="status-chip">In Progress</span>'
+          }
           </div>
         </div>
       `,
-        )
-        .join('')}
+      )
+      .join('')}
     </div>
   `;
 
@@ -1536,12 +1505,11 @@ function renderLeaderboard() {
           </tr>
         </thead>
         <tbody>
-          ${
-            lb.entries.length === 0
-              ? '<tr><td colspan="6" style="text-align:center;color:var(--ink-3);padding:28px;">No DP logged yet for this window.</td></tr>'
-              : lb.entries
-                  .map(
-                    (e) => `
+          ${lb.entries.length === 0
+      ? '<tr><td colspan="6" style="text-align:center;color:var(--ink-3);padding:28px;">No DP logged yet for this window.</td></tr>'
+      : lb.entries
+        .map(
+          (e) => `
               <tr class="${e.isYou ? 'is-you' : ''}">
                 <td class="mono" style="font-weight:700;">#${e.rank}</td>
                 <td>
@@ -1554,9 +1522,9 @@ function renderLeaderboard() {
                 <td class="mono" style="text-align:right;color:var(--accent);">${e.coins.toLocaleString()}</td>
               </tr>
             `,
-                  )
-                  .join('')
-          }
+        )
+        .join('')
+    }
         </tbody>
       </table>
     </div>
@@ -1593,15 +1561,14 @@ function renderArchive() {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px;">
       <section class="panel" style="padding:20px;">
         <h2 class="display" style="margin:0 0 14px;font-size:1.5rem;">Mode Breakdown (${esc(user.handle)})</h2>
-        ${
-          totals.length === 0
-            ? '<p style="color:var(--ink-3);margin:0;">Complete any mode to populate your career breakdown.</p>'
-            : `<table class="standings-table">
+        ${totals.length === 0
+      ? '<p style="color:var(--ink-3);margin:0;">Complete any mode to populate your career breakdown.</p>'
+      : `<table class="standings-table">
                  <thead><tr><th>Mode</th><th style="text-align:right;">Played</th><th style="text-align:right;">Solved</th><th style="text-align:right;">Best</th></tr></thead>
                  <tbody>
                    ${totals
-                     .map(
-                       (t) => `
+        .map(
+          (t) => `
                      <tr>
                        <td style="font-weight:700;text-transform:capitalize;">${esc(t.mode)}</td>
                        <td class="mono" style="text-align:right;">${t.played}</td>
@@ -1609,20 +1576,20 @@ function renderArchive() {
                        <td class="mono" style="text-align:right;color:var(--accent);">${t.best}</td>
                      </tr>
                    `,
-                     )
-                     .join('')}
+        )
+        .join('')}
                  </tbody>
                </table>`
-        }
+    }
       </section>
 
       <section class="panel" style="padding:20px;">
         <h2 class="display" style="margin:0 0 14px;font-size:1.5rem;">Wordle Guess Distribution</h2>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${wordleDist
-            .map((count, idx) => {
-              const pct = Math.round((count / maxDist) * 100);
-              return `
+      .map((count, idx) => {
+        const pct = Math.round((count / maxDist) * 100);
+        return `
               <div style="display:flex;align-items:center;gap:10px;">
                 <span class="mono" style="width:16px;font-weight:700;">${idx + 1}</span>
                 <div style="flex:1;height:22px;background:var(--base);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;">
@@ -1632,8 +1599,8 @@ function renderArchive() {
                 <span class="mono" style="width:28px;text-align:right;font-size:0.85rem;">${count}</span>
               </div>
             `;
-            })
-            .join('')}
+      })
+      .join('')}
         </div>
       </section>
     </div>
@@ -1655,9 +1622,9 @@ function renderArchive() {
         </thead>
         <tbody>
           ${[...seasons]
-            .reverse()
-            .map(
-              (s) => `
+      .reverse()
+      .map(
+        (s) => `
             <tr>
               <td class="mono" style="font-weight:700;color:var(--accent);">${s.season}</td>
               <td>${teamPill(s.champion)}</td>
@@ -1667,8 +1634,8 @@ function renderArchive() {
               <td style="color:var(--ink-2);">${esc(s.playerOfMatch)}</td>
             </tr>
           `,
-            )
-            .join('')}
+      )
+      .join('')}
         </tbody>
       </table>
     </section>

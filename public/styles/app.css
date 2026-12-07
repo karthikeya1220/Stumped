@@ -1,8 +1,10 @@
 /* ==========================================================================
-   DUGOUTDLE — Stadium Broadcast Editorial Stylesheet
+   Stumped — Stadium Broadcast Editorial Stylesheet
    ========================================================================== */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -35,10 +37,23 @@ body {
 }
 
 /* Custom Scrollbar */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: var(--base); }
-::-webkit-scrollbar-thumb { background: var(--line); border-radius: var(--radius-pill); }
-::-webkit-scrollbar-thumb:hover { background: var(--line-strong); }
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--base);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--line-strong);
+}
 
 /* Focus Ring */
 :focus-visible {
@@ -114,7 +129,9 @@ body {
   transition: transform var(--dur-fast) var(--ease);
 }
 
-.brand-btn:active { transform: scale(0.98); }
+.brand-btn:active {
+  transform: scale(0.98);
+}
 
 .brand-crest {
   width: 40px;
@@ -267,7 +284,9 @@ body {
   scrollbar-width: none;
 }
 
-.header-nav::-webkit-scrollbar { display: none; }
+.header-nav::-webkit-scrollbar {
+  display: none;
+}
 
 .nav-group {
   display: flex;
@@ -813,7 +832,7 @@ body {
   text-align: center;
 }
 
-.wordle-head > :first-child {
+.wordle-head> :first-child {
   text-align: left;
 }
 
@@ -868,8 +887,15 @@ body {
 }
 
 @keyframes tileFlip {
-  0% { transform: rotateX(85deg) scale(0.95); opacity: 0; }
-  100% { transform: rotateX(0) scale(1); opacity: 1; }
+  0% {
+    transform: rotateX(85deg) scale(0.95);
+    opacity: 0;
+  }
+
+  100% {
+    transform: rotateX(0) scale(1);
+    opacity: 1;
+  }
 }
 
 .wordle-row.is-new .wordle-tile {
@@ -1226,9 +1252,17 @@ body {
   gap: 8px;
 }
 
-.toast.gold { border-color: var(--accent); }
-.toast.success { border-color: var(--exact-edge); }
-.toast.error { border-color: var(--danger); }
+.toast.gold {
+  border-color: var(--accent);
+}
+
+.toast.success {
+  border-color: var(--exact-edge);
+}
+
+.toast.error {
+  border-color: var(--danger);
+}
 
 .site-footer {
   border-top: 1px solid var(--line);
@@ -1256,9 +1290,11 @@ body {
   .hub-hero {
     grid-template-columns: 1fr;
   }
+
   .titlerun-layout {
     grid-template-columns: 1fr;
   }
+
   .telemetry-strip {
     display: none;
   }
@@ -1268,36 +1304,46 @@ body {
   .mode-card {
     grid-column: span 12;
   }
+
   .mode-card.featured {
     grid-template-columns: 1fr;
   }
+
   .trivia-options {
     grid-template-columns: 1fr;
   }
+
   .grid-matrix {
     grid-template-columns: 92px repeat(3, 1fr);
     gap: 6px;
   }
+
   .grid-axis {
     font-size: 0.72rem;
     padding: 6px;
     min-height: 60px;
   }
+
   .grid-cell {
     min-height: 88px;
     padding: 6px;
     font-size: 0.78rem;
   }
+
   .match-log {
     grid-template-columns: repeat(7, 1fr);
   }
+
   .hud-xp {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
