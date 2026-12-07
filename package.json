@@ -12,6 +12,9 @@
     "dev": "node --watch server/index.js",
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
+    "mobile:sync": "npm --prefix web run build && npm --prefix web run cap:sync",
+    "mobile:ios": "npm --prefix web run cap:ios",
+    "mobile:android": "npm --prefix web run cap:android",
     "test": "node --test test/"
   },
   "dependencies": {
