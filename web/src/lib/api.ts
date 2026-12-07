@@ -14,9 +14,20 @@ import type {
 } from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || '';
+const TOKEN_KEY = 'stumped_token';
+
+function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+function storeToken(token: string | null | undefined) {
+  if (typeof window === 'undefined' || !token) return;
+  localStorage.setItem(TOKEN_KEY, token);
+}
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('stumped_token') : null;
+  const token = getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
@@ -31,9 +42,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers,
   });
 
+  const headerToken = res.headers.get('X-Session-Token');
+  if (headerToken) storeToken(headerToken);
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  }
+
+  if (data && typeof data === 'object' && 'sessionToken' in data) {
+    storeToken((data as { sessionToken?: string }).sessionToken);
   }
   return data as T;
 }
@@ -100,14 +118,14 @@ export const api = {
   archiveSeasons: () => request<ArchiveData>('/api/archive/seasons'),
 
   register: (handle: string, email: string, password: string) =>
-    request<{ user: User }>('/api/auth/register', {
+    request<{ user: User; sessionToken?: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ handle, email, password }),
     }),
   login: (email: string, password: string) =>
-    request<{ user: User }>('/api/auth/login', {
+    request<{ user: User; sessionToken?: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: () => request<{ ok: boolean; sessionToken?: string }>('/api/auth/logout', { method: 'POST' }),
 };
