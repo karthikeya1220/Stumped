@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
+import { shareResult } from '@/lib/share';
 import { RefreshIcon, ShareIcon, TeamPill } from '@/lib/icons';
 import type { Envelope, TitleRunState } from '@/lib/types';
 
@@ -210,15 +211,15 @@ export default function TitleRunPage() {
     }
   };
 
-  const onShare = () => {
+  const onShare = async () => {
     if (!tr.results) return;
     const outcome = tr.results.wonFinal ? 'IPL Champions' : tr.results.qualified ? 'Playoffs' : 'League Stage';
     const capName = tr.slots[tr.captainSlot]?.card?.name || '';
     const line =
       `Stumped Title Run Dynasty · ${tr.results.wins}W-${tr.results.losses}L (${outcome})\nCap: ${capName}\n` +
       tr.results.log.map((x) => (x.won ? '🟩' : '🟥')).join('');
-    navigator.clipboard?.writeText(line);
-    toast('Dynasty scorecard copied to clipboard', 'success');
+    const mode = await shareResult('Stumped Title Run Dynasty', line);
+    if (mode === 'copied') toast('Dynasty scorecard copied to clipboard', 'success');
   };
 
   const onReset = async () => {

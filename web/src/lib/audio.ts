@@ -1,3 +1,16 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+
+function hapticImpact(style: ImpactStyle) {
+  if (!Capacitor.isNativePlatform()) return;
+  Haptics.impact({ style }).catch(() => {});
+}
+
+function hapticNotify(type: NotificationType) {
+  if (!Capacitor.isNativePlatform()) return;
+  Haptics.notification({ type }).catch(() => {});
+}
+
 class SoundEngine {
   enabled: boolean;
   ctx: AudioContext | null = null;
@@ -35,6 +48,7 @@ class SoundEngine {
   }
 
   click() {
+    hapticImpact(ImpactStyle.Light);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -52,6 +66,7 @@ class SoundEngine {
   }
 
   success() {
+    hapticNotify(NotificationType.Success);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -72,6 +87,7 @@ class SoundEngine {
   }
 
   error() {
+    hapticNotify(NotificationType.Error);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;

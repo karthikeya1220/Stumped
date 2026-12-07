@@ -5,6 +5,7 @@ import { useApp } from '@/components/AppProvider';
 import { PlayerSearch } from '@/components/PlayerSearch';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
+import { shareResult } from '@/lib/share';
 import { ArrowDownIcon, ArrowUpIcon, RefreshIcon, ShareIcon } from '@/lib/icons';
 import type { ClueValue, PlayerSummary, WordleState } from '@/lib/types';
 
@@ -138,7 +139,7 @@ export default function WordlePage() {
     }
   };
 
-  const onShare = () => {
+  const onShare = async () => {
     const emojiRow = (c: WordleState['guesses'][number]['clue']) =>
       (['nation', 'role', 'team', 'debut', 'titles', 'matches'] as const)
         .map((k) => (c[k].state === 'exact' ? '🟩' : c[k].state === 'close' ? '🟨' : '⬛'))
@@ -146,8 +147,8 @@ export default function WordlePage() {
     const text =
       `Stumped Wordle (${wordle.day}) ${wordle.status === 'won' ? wordle.guesses.length : 'X'}/${wordle.maxGuesses}\n` +
       wordle.guesses.map((g) => emojiRow(g.clue)).join('\n');
-    navigator.clipboard?.writeText(text);
-    toast('Match summary copied to clipboard', 'success');
+    const mode = await shareResult('Stumped Wordle', text);
+    if (mode === 'copied') toast('Match summary copied to clipboard', 'success');
   };
 
   return (

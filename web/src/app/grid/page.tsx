@@ -5,6 +5,7 @@ import { useApp } from '@/components/AppProvider';
 import { PlayerSearch } from '@/components/PlayerSearch';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
+import { shareResult } from '@/lib/share';
 import { RefreshIcon, ShareIcon, TeamPill, XIcon } from '@/lib/icons';
 import type { GridState, PlayerSummary } from '@/lib/types';
 
@@ -124,7 +125,7 @@ export default function GridPage() {
     }
   };
 
-  const onShare = () => {
+  const onShare = async () => {
     const rows = [0, 1, 2].map((r) =>
       [0, 1, 2]
         .map((c) => {
@@ -133,8 +134,8 @@ export default function GridPage() {
         })
         .join(''),
     );
-    navigator.clipboard?.writeText(`Stumped 3×3 Grid (${grid.day}) ${grid.filled}/9\n${rows.join('\n')}`);
-    toast('Grid summary copied to clipboard', 'success');
+    const mode = await shareResult('Stumped 3×3 Grid', `Stumped 3×3 Grid (${grid.day}) ${grid.filled}/9\n${rows.join('\n')}`);
+    if (mode === 'copied') toast('Grid summary copied to clipboard', 'success');
   };
 
   const modalRow = activeCell !== null ? Math.floor(activeCell / 3) : 0;
