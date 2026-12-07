@@ -27,7 +27,15 @@ export const metadata: Metadata = {
   title: 'Stumped — Daily IPL Cricket Games',
   description: 'Daily IPL cricket puzzles, 3x3 Immaculate Grid, Franchise Path, Trivia, and Title Run Dynasty.',
   manifest: '/manifest.json',
-  icons: { icon: '/icon.svg' },
+  icons: {
+    icon: '/icon.svg',
+    apple: '/apple-touch-icon.png',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Stumped',
+  },
 };
 
 export const viewport: Viewport = {
