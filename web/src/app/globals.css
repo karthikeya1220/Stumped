@@ -1,0 +1,8 @@
+@import './tokens.css';
+@import './app.css';
+
+:root {
+  --font-display: var(--font-barlow), 'Barlow Condensed', system-ui, sans-serif;
+  --font-text: var(--font-dm-sans), 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, monospace;
+}

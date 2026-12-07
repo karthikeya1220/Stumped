@@ -1,0 +1,21 @@
+{
+  "name": "stumped-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "NEXT_PUBLIC_API_BASE=http://localhost:3000 next dev -p 3001",
+    "build": "next build",
+    "start": "npx serve out -p 3001"
+  },
+  "dependencies": {
+    "next": "^15.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
