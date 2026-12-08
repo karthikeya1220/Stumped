@@ -1,5 +1,7 @@
 import type {
   ArchiveData,
+  AuctionState,
+  BlitzState,
   Envelope,
   GridState,
   HubData,
@@ -112,7 +114,48 @@ export const api = {
       body: JSON.stringify({ slot }),
     }),
   titlerunSimulate: () => request<Envelope & { state: TitleRunState }>('/api/titlerun/simulate', { method: 'POST' }),
-  titlerunReset: () => request<Envelope & { state: TitleRunState }>('/api/titlerun/reset', { method: 'POST' }),
+  titlerunReset: (seed?: string) =>
+    request<Envelope & { state: TitleRunState }>('/api/titlerun/reset', {
+      method: 'POST',
+      body: JSON.stringify(seed ? { seed } : {}),
+    }),
+  titlerunWildcard: (kind: 'reroll' | 'scout' | 'swap', slot?: number) =>
+    request<Envelope & { state: TitleRunState }>('/api/titlerun/wildcard', {
+      method: 'POST',
+      body: JSON.stringify(slot !== undefined ? { kind, slot } : { kind }),
+    }),
+  titlerunImpact: () => request<Envelope & { state: TitleRunState }>('/api/titlerun/impact', { method: 'POST' }),
+
+  auction: () => request<Envelope & { state: AuctionState }>('/api/auction'),
+  auctionStart: (variant: 'sixes' | 'season', franchise: string) =>
+    request<Envelope & { state: AuctionState }>('/api/auction/start', {
+      method: 'POST',
+      body: JSON.stringify({ variant, franchise }),
+    }),
+  auctionBid: (max?: number) =>
+    request<Envelope & { state: AuctionState }>('/api/auction/bid', {
+      method: 'POST',
+      body: JSON.stringify(max !== undefined ? { max } : {}),
+    }),
+  auctionPass: () => request<Envelope & { state: AuctionState }>('/api/auction/pass', { method: 'POST' }),
+  auctionRtm: (accept: boolean) =>
+    request<Envelope & { state: AuctionState }>('/api/auction/rtm', {
+      method: 'POST',
+      body: JSON.stringify({ accept }),
+    }),
+
+  blitz: () => request<Envelope & { state: BlitzState }>('/api/blitz'),
+  blitzStart: (variant: 'sixes' | 'mixed') =>
+    request<Envelope & { state: BlitzState }>('/api/blitz/start', {
+      method: 'POST',
+      body: JSON.stringify({ variant }),
+    }),
+  blitzGuess: (guess: 'higher' | 'lower' | 'timeout') =>
+    request<Envelope & { state: BlitzState }>('/api/blitz/guess', {
+      method: 'POST',
+      body: JSON.stringify({ guess }),
+    }),
+  blitzChance: () => request<Envelope & { state: BlitzState }>('/api/blitz/chance', { method: 'POST' }),
 
   stats: () => request<StatsData>('/api/stats'),
   archiveSeasons: () => request<ArchiveData>('/api/archive/seasons'),

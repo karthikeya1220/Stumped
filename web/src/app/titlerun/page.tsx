@@ -5,6 +5,7 @@ import { useApp } from '@/components/AppProvider';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
 import { shareResult } from '@/lib/share';
+import { shareOrDownloadXiCard } from '@/lib/xiCard';
 import { RefreshIcon, ShareIcon, TeamPill } from '@/lib/icons';
 import type { Envelope, TitleRunState } from '@/lib/types';
 
@@ -222,6 +223,56 @@ export default function TitleRunPage() {
     if (mode === 'copied') toast('Dynasty scorecard copied to clipboard', 'success');
   };
 
+  const onPosterShare = async () => {
+    if (!tr.results) return;
+    try {
+      const outcome = tr.results.wonFinal ? '🏆 IPL Champions' : tr.results.qualified ? 'Playoffs' : 'League Stage';
+      const mode = await shareOrDownloadXiCard({
+        title: 'Title Run Dynasty XI',
+        subtitle: `${tr.results.wins}W-${tr.results.losses}L · ${outcome} · NRR ${tr.results.nrr}`,
+        entries: tr.slots
+          .filter((s) => s.card)
+          .map((s, idx) => ({
+            slotLabel: s.name,
+            name: s.card!.name,
+            team: s.card!.team,
+            role: s.card!.role,
+            isCaptain: idx === tr.captainSlot,
+            statText: s.card!.sixes !== undefined ? `${s.card!.sixes} sixes` : undefined,
+          })),
+        footer: `Total Sixes: ${tr.metrics?.totalSixes ?? '—'} · stumped.app`,
+        filename: 'stumped-title-run-xi.png',
+      });
+      toast(mode === 'shared' ? 'XI Poster shared!' : 'XI Poster downloaded!', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Poster export failed', 'error');
+    }
+  };
+
+  const onWildcard = async (kind: 'reroll' | 'scout' | 'swap', slot?: number) => {
+    try {
+      const res = await api.titlerunWildcard(kind, slot);
+      setTr(res.state);
+      setSelectedCandidate(res.state.current?.candidates?.[0]?.playerId ?? null);
+      sfx.success();
+    } catch (err) {
+      sfx.error();
+      toast(err instanceof Error ? err.message : 'Wildcard failed', 'error');
+    }
+  };
+
+  const onImpact = async () => {
+    try {
+      const res = await api.titlerunImpact();
+      setTr(res.state);
+      sfx.success();
+      toast(`Impact Sub drafted: ${res.state.impactPlayer?.name ?? '12th Man'} (+2 OVR)`, 'success');
+    } catch (err) {
+      sfx.error();
+      toast(err instanceof Error ? err.message : 'Impact Player failed', 'error');
+    }
+  };
+
   const onReset = async () => {
     try {
       clearTimers();
@@ -300,6 +351,8 @@ export default function TitleRunPage() {
                           <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--ink)' }}>{c.name}</div>
                           <div style={{ fontSize: '0.74rem', color: 'var(--ink-2)' }}>
                             {c.role} · {c.country}
+                            {c.rating !== undefined ? ` · OVR ${c.rating}` : ''}
+                            {c.sixes !== undefined ? ` · ${c.sixes} sixes` : ''}
                           </div>
                         </div>
                       </button>
@@ -324,6 +377,50 @@ export default function TitleRunPage() {
           {!tr.results && !allFilled && (
             <button className="btn btn-ghost" type="button" onClick={onBoost}>
               Buy +3 Re-rolls (25 CR)
+            </button>
+          )}
+
+          {!tr.results && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={!tr.wildcards?.reroll || !tr.current}
+                onClick={() => void onWildcard('reroll')}
+                title="Free Wildcard Reroll"
+              >
+                🔄 Reroll
+              </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={!tr.wildcards?.scout || !tr.current || tr.revealed}
+                onClick={() => void onWildcard('scout')}
+                title="Reveal hidden OVR & Sixes"
+              >
+                👁 Scout
+              </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={Boolean(tr.impactPlayer)}
+                onClick={() => void onImpact()}
+                title="Draft 12th Man (+2 OVR)"
+              >
+                ⚡ Impact
+              </button>
+            </div>
+          )}
+
+          {tr.impactPlayer && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--accent)', textAlign: 'center', fontWeight: 700 }}>
+              ⚡ Impact Sub: {tr.impactPlayer.name} (+2 OVR)
+            </div>
+          )}
+
+          {tr.results && (
+            <button className="btn btn-ghost" type="button" onClick={() => void onPosterShare()}>
+              📸 Share XI Poster
             </button>
           )}
 

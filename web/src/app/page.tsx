@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 import { useApp } from '@/components/AppProvider';
 import { sfx } from '@/lib/audio';
-import { CheckIcon, GridIcon, PathIcon, TitleRunIcon, TriviaIcon, WordleIcon, XIcon } from '@/lib/icons';
+import { BoltIcon, CheckIcon, GridIcon, PathIcon, TitleRunIcon, TriviaIcon, TrophyIcon, WordleIcon, XIcon } from '@/lib/icons';
 import type { ModeSummary } from '@/lib/types';
 
 function StatusBadge({ info }: { info?: ModeSummary | null }) {
@@ -98,9 +98,25 @@ export default function HubPage() {
       key: 'titlerun' as const,
       href: '/titlerun',
       title: 'Title Run Dynasty',
-      desc: 'Spin the era reel, draft 5 championship cores, and simulate a 14-match IPL season.',
+      desc: 'Spin the era reel, draft an 11-player XI with Wildcards & Impact Sub, and simulate a 14-match season.',
       Icon: TitleRunIcon,
       reward: '300 DP',
+    },
+    {
+      key: 'auction' as const,
+      href: '/auction',
+      title: 'IPL Mega Auction',
+      desc: 'Outbid 9 rival franchises with a ₹100 Cr purse, RTM cards, and overseas limits.',
+      Icon: TrophyIcon,
+      reward: '260 DP',
+    },
+    {
+      key: 'blitz' as const,
+      href: '/blitz',
+      title: '10s Higher or Out',
+      desc: 'Beat the 10-second clock comparing IPL Sixes, Runs, Wickets, and Matches.',
+      Icon: BoltIcon,
+      reward: 'Streak DP',
     },
   ];
 
@@ -159,7 +175,10 @@ export default function HubPage() {
 
       <section className="modes-grid">
         {modes.map(({ key, href, title, desc, Icon, reward, featured }) => {
-          const info = key === 'titlerun' ? null : hub.summary[key];
+          const info =
+            key === 'titlerun' || key === 'auction' || key === 'blitz'
+              ? null
+              : hub.summary[key];
           return (
             <button
               key={key}

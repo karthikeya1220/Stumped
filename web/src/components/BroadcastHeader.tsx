@@ -35,6 +35,8 @@ const MODE_NAV = [
   { href: '/path', label: 'Path', Icon: PathIcon },
   { href: '/trivia', label: 'Trivia', Icon: TriviaIcon },
   { href: '/titlerun', label: 'Title Run', Icon: TitleRunIcon },
+  { href: '/auction', label: 'Auction', Icon: TrophyIcon },
+  { href: '/blitz', label: '10s Blitz', Icon: BoltIcon },
 ];
 
 export function BroadcastHeader() {
