@@ -3,27 +3,37 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { PlayerSearch } from '@/components/PlayerSearch';
+import { TeamLogo } from '@/components/TeamLogo';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
 import { shareResult } from '@/lib/share';
-import { ArrowDownIcon, ArrowUpIcon, RefreshIcon, ShareIcon } from '@/lib/icons';
+import { RefreshIcon, ShareIcon } from '@/lib/icons';
 import type { ClueValue, PlayerSummary, WordleState } from '@/lib/types';
 
-function ClueTile({ label, clue, isDir = false }: { label: string; clue: ClueValue; isDir?: boolean }) {
-  const cls = clue.state === 'exact' ? 'tile-exact' : clue.state === 'close' ? 'tile-close' : 'tile-miss';
+function ClueTile({
+  label,
+  clue,
+  isDir = false,
+  children,
+}: {
+  label?: string;
+  clue: ClueValue;
+  isDir?: boolean;
+  children?: React.ReactNode;
+}) {
+  const cls =
+    clue.state === 'exact'
+      ? 'tile-exact'
+      : clue.state === 'close'
+        ? 'tile-close'
+        : isDir
+          ? 'tile-dir-miss'
+          : 'tile-miss';
   return (
     <div className={`wordle-tile ${cls}`}>
-      <span>{label}</span>
-      {isDir && clue.dir === 'up' && (
-        <span className="tile-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-          <ArrowUpIcon size={12} /> Higher
-        </span>
-      )}
-      {isDir && clue.dir === 'down' && (
-        <span className="tile-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-          <ArrowDownIcon size={12} /> Lower
-        </span>
-      )}
+      {isDir && clue.dir === 'up' && <span className="tile-sub">↑</span>}
+      {isDir && clue.dir === 'down' && <span className="tile-sub">↓</span>}
+      {children ?? <span>{label}</span>}
     </div>
   );
 }
@@ -187,6 +197,36 @@ export default function WordlePage() {
           onSelect={onSelectPlayer}
         />
 
+        {(wordle.freeClues?.length ?? 0) > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 'var(--radius)',
+              background: 'rgba(245, 166, 35, 0.08)',
+              border: '1px solid rgba(245, 166, 35, 0.28)',
+              alignItems: 'center',
+            }}
+          >
+            <span className="mono" style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase' }}>
+              Free Clues
+            </span>
+            {wordle.freeClues!.map((fc) => (
+              <span key={fc.label} className="status-chip active" style={{ fontSize: '0.78rem' }}>
+                <strong>{fc.label}:</strong>&nbsp;{fc.value}
+              </span>
+            ))}
+            {!ended && wordle.guesses.length < 4 && (
+              <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)' }}>
+                (Next free clue after {wordle.guesses.length < 2 ? '2' : '4'} guesses)
+              </span>
+            )}
+          </div>
+        )}
+
         {(deduction.confirmed.length > 0 || deduction.ruledOut.length > 0) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12, alignItems: 'center' }}>
             {deduction.confirmed.map(([k, v]) => (
@@ -241,47 +281,54 @@ export default function WordlePage() {
 
         <div className="wordle-board">
           <div className="wordle-head">
-            <span>Player</span>
-            <span>Nation</span>
-            <span>Role</span>
-            <span>Team</span>
-            <span>Debut</span>
-            <span>Titles</span>
-            <span>Matches</span>
+            <span>PLAYER</span>
+            <span>NATION</span>
+            <span>TEAM</span>
+            <span>ROLE</span>
+            <span>DEBUT</span>
+            <span>TITLES</span>
+            <span>MATCHES</span>
           </div>
-          {wordle.guesses.length === 0 ? (
-            <div
-              style={{
-                padding: 28,
-                textAlign: 'center',
-                color: 'var(--ink-3)',
-                border: '1px dashed var(--line)',
-                borderRadius: 'var(--radius)',
-              }}
-            >
-              Search for any IPL cricketer above to start your innings.
-            </div>
-          ) : (
-            wordle.guesses.map((g, idx) => {
-              const isNew = idx === wordle.guesses.length - 1 && wordle.guesses.length > prevCount;
-              const p = g.player;
-              const c = g.clue;
+          {Array.from({ length: wordle.maxGuesses }).map((_, idx) => {
+            const g = wordle.guesses[idx];
+            if (!g) {
               return (
-                <div key={`${p.id}-${idx}`} className={`wordle-row ${isNew ? 'is-new' : ''}`}>
-                  <div className="wordle-name-cell">
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{p.name}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--ink-3)' }}>{p.role}</div>
-                  </div>
-                  <ClueTile label={p.country} clue={c.nation} />
-                  <ClueTile label={p.role} clue={c.role} />
-                  <ClueTile label={p.team} clue={c.team} />
-                  <ClueTile label={String(p.debut)} clue={c.debut} isDir />
-                  <ClueTile label={String(p.titles)} clue={c.titles} isDir />
-                  <ClueTile label={String(p.matches)} clue={c.matches} isDir />
+                <div key={`empty-${idx}`} className="wordle-row">
+                  <div className="wordle-name-cell" style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }} />
+                  <div className="wordle-tile empty" />
+                  <div className="wordle-tile empty" />
+                  <div className="wordle-tile empty" />
+                  <div className="wordle-tile empty" />
+                  <div className="wordle-tile empty" />
+                  <div className="wordle-tile empty" />
                 </div>
               );
-            })
-          )}
+            }
+            const isNew = idx === wordle.guesses.length - 1 && wordle.guesses.length > prevCount;
+            const p = g.player;
+            const c = g.clue;
+            const isSolvedRow = wordle.status === 'won' && idx === wordle.guesses.length - 1;
+            return (
+              <div key={`${p.id}-${idx}`} className={`wordle-row ${isNew ? 'is-new' : ''}`}>
+                <div className={`wordle-name-cell ${isSolvedRow ? 'exact-player' : ''}`}>
+                  <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>{p.name}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)' }}>{p.team} · {p.role}</div>
+                </div>
+                <ClueTile clue={c.nation}>
+                  <span style={{ fontSize: p.flag ? '1.55rem' : '0.82rem', lineHeight: 1 }} title={p.country}>
+                    {p.flag || p.country}
+                  </span>
+                </ClueTile>
+                <ClueTile clue={c.team}>
+                  <TeamLogo code={p.team} size={36} />
+                </ClueTile>
+                <ClueTile label={p.role} clue={c.role} />
+                <ClueTile label={String(p.debut)} clue={c.debut} isDir />
+                <ClueTile label={String(p.titles)} clue={c.titles} isDir />
+                <ClueTile label={String(p.matches)} clue={c.matches} isDir />
+              </div>
+            );
+          })}
         </div>
       </div>
     </>

@@ -17,6 +17,7 @@ export interface PlayerSummary {
   id: number;
   name: string;
   country: string;
+  flag?: string;
   role: string;
   team: string;
   debut: number;
@@ -92,6 +93,7 @@ export interface WordleState {
   attemptsLeft: number;
   guesses: WordleGuess[];
   hints?: Array<{ label: string; value: string }>;
+  freeClues?: Array<{ label: string; value: string; unlockedAt: number }>;
   target?: PlayerSummary;
 }
 
@@ -156,9 +158,19 @@ export interface TitleRunCandidate {
   name: string;
   role: string;
   country: string;
+  team?: string;
+  year?: number;
+  label?: string;
+  champion?: boolean;
+  rating?: number;
+  sixes?: number;
+  matches?: number;
+  runs?: number;
+  wickets?: number;
 }
 
 export interface TitleRunSlot {
+  key?: string;
   name: string;
   roles: string[];
   card: {
@@ -167,6 +179,8 @@ export interface TitleRunSlot {
     role: string;
     team: string;
     year: number;
+    rating?: number;
+    sixes?: number;
   } | null;
 }
 
@@ -174,6 +188,8 @@ export interface TitleRunMatch {
   match: number;
   opponent: string;
   won: boolean;
+  superOver?: boolean;
+  pitch?: string;
   myScore: string;
   oppScore: string;
   margin: string;
@@ -189,7 +205,11 @@ export interface TitleRunPlayoffMatch {
 
 export interface TitleRunState {
   rerolls: number;
+  wildcards?: { reroll: boolean; scout: boolean; swap: boolean };
+  revealed?: boolean;
+  seed?: string | null;
   captainSlot: number;
+  impactPlayer?: TitleRunCandidate | null;
   current: {
     team: string;
     year: number;
@@ -199,12 +219,15 @@ export interface TitleRunState {
   } | null;
   slots: TitleRunSlot[];
   metrics?: {
-    baseOvr: number;
-    fitBonus: number;
-    chemistryBonus: number;
-    captainBonus: number;
-    totalOvr: number;
+    baseOvr?: number;
+    fitBonus?: number;
+    chemistryBonus?: number;
+    captainBonus?: number;
+    impactBonus?: number;
+    totalOvr?: number;
+    totalSixes?: number | null;
     chemistryPairs: Array<{ team: string; count: number }>;
+    synergies?: string[];
     fitCount: number;
   };
   results?: {
@@ -234,6 +257,78 @@ export interface LeaderboardEntry {
   streak: number;
   dp: number;
   coins: number;
+}
+
+export interface AuctionPlayer {
+  id: number;
+  name: string;
+  role: string;
+  country: string;
+  flag: string;
+  overseas: boolean;
+  team: string;
+  teams: string[];
+  matches: number;
+  runs: number;
+  wickets: number;
+  sixes?: number;
+  ovr: number;
+  base: number;
+  price?: number;
+  paid?: number;
+  holder?: string | null;
+}
+
+export interface AuctionState {
+  variant: 'sixes' | 'season';
+  franchise: string;
+  purse: number;
+  maxBid: number;
+  rtmLeft: number;
+  overseasCount: number;
+  maxOverseas: number;
+  squadSize: number;
+  targetSixes: number;
+  lotNumber: number;
+  totalLots: number;
+  squad: AuctionPlayer[];
+  lot: AuctionPlayer | null;
+  nextBid: number;
+  bidLadder: number[];
+  blocked: string | null;
+  rivals: Array<{ code: string; purse: number; count: number; overseas: number }>;
+  last: { playerId: number; name: string; winner: string | null; price: number; sixes: number; ovr: number } | null;
+  rtm: { winner: string; price: number; playerName: string } | null;
+  totalSixes: number;
+  season: { avgOvr: number; wins: number; losses: number; qualified: boolean; wonFinal: boolean } | null;
+  finished: boolean;
+  won: boolean;
+}
+
+export interface BlitzPlayerCard {
+  id: number;
+  name: string;
+  role: string;
+  team: string;
+  teams: string[];
+  matches: number;
+  flag: string;
+  value?: number;
+}
+
+export interface BlitzState {
+  variant: 'sixes' | 'mixed';
+  stat: 'sixes' | 'runs' | 'wickets' | 'matches';
+  streak: number;
+  bestStreak: number;
+  seconds: number;
+  left: BlitzPlayerCard;
+  right: BlitzPlayerCard;
+  out: boolean;
+  timedOut: boolean;
+  finished: boolean;
+  freeChances: number;
+  secondChanceCost: number;
 }
 
 export interface StatsData {

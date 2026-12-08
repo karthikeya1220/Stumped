@@ -2,12 +2,26 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerSearch } from '@/components/PlayerSearch';
+import { TeamLogo } from '@/components/TeamLogo';
 import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
 import { shareResult } from '@/lib/share';
-import { RefreshIcon, ShareIcon, TeamPill, XIcon } from '@/lib/icons';
+import { IPL_TEAMS } from '@/lib/teams';
+import { RefreshIcon, ShareIcon, XIcon } from '@/lib/icons';
 import type { GridState, PlayerSummary } from '@/lib/types';
+
+function AxisBadge({ label }: { label: string }) {
+  const code = label.trim().toUpperCase();
+  const isTeam = code in IPL_TEAMS;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+      {isTeam && <TeamLogo code={code} size={30} />}
+      <span>{label}</span>
+    </div>
+  );
+}
 
 export default function GridPage() {
   const { handleEnvelope, toast } = useApp();
@@ -198,22 +212,49 @@ export default function GridPage() {
           </div>
           {grid.cols.map((col, idx) => (
             <div key={`col-${idx}`} className="grid-axis">
-              {col}
+              <AxisBadge label={col} />
             </div>
           ))}
           {grid.rows.map((row, r) => (
             <React.Fragment key={`row-${r}`}>
-              <div className="grid-axis">{row}</div>
+              <div className="grid-axis">
+                <AxisBadge label={row} />
+              </div>
               {[0, 1, 2].map((c) => {
                 const idx = r * 3 + c;
                 const cell = grid.cells[idx];
                 if (cell) {
                   return (
-                    <div key={`cell-${idx}`} className={`grid-cell ${cell.auto ? 'revealed' : 'filled'}`}>
-                      <div style={{ fontWeight: 700, fontSize: '0.86rem', lineHeight: 1.2 }}>{cell.player.name}</div>
-                      <TeamPill code={cell.player.team} />
+                    <div
+                      key={`cell-${idx}`}
+                      className={`grid-cell pop-in ${cell.auto ? 'revealed' : 'filled'}`}
+                      style={{ position: 'relative', gap: 5 }}
+                    >
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 6,
+                          right: 6,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          background: cell.auto ? '#f59e0b' : '#22c55e',
+                          color: '#060916',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: '0.68rem',
+                          fontWeight: 900,
+                        }}
+                        aria-hidden="true"
+                      >
+                        {cell.auto ? '★' : '✓'}
+                      </span>
+                      <PlayerAvatar name={cell.player.name} team={cell.player.team} size={48} />
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.15, textAlign: 'center' }}>
+                        {cell.player.name}
+                      </div>
                       {cell.rarity !== null && cell.rarity !== undefined && (
-                        <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-2)' }}>
+                        <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--ink-2)' }}>
                           {cell.rarity}% pick
                         </span>
                       )}
