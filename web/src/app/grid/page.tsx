@@ -71,7 +71,10 @@ export default function GridPage() {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (grid?.status === 'playing' && e.key >= '1' && e.key <= '9') {
         const idx = Number(e.key) - 1;
-        if (!grid.cells[idx]) setActiveCell(idx);
+        if (!grid.cells[idx]) {
+          sfx.paperFlip();
+          setActiveCell(idx);
+        }
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -111,12 +114,17 @@ export default function GridPage() {
       setGrid(res.state);
       handleEnvelope(res);
       if (res.result?.valid) {
-        sfx.success();
+        const pickedRarity = res.state.cells[cellIdx]?.rarity ?? 100;
         setLastLockedCell(cellIdx);
         setTimeout(() => setLastLockedCell((prev) => (prev === cellIdx ? null : prev)), 400);
-        if (res.state.status === 'won') launchConfetti();
+        if (res.state.status === 'won') {
+          sfx.roar();
+          launchConfetti();
+        } else {
+          sfx.batHit(pickedRarity < 5);
+        }
       } else {
-        sfx.error();
+        sfx.wicket();
         setLastWrongCell(cellIdx);
         setTimeout(() => setLastWrongCell((prev) => (prev === cellIdx ? null : prev)), 450);
         toast(`${player.name} does not match both criteria`, 'error');
@@ -310,7 +318,10 @@ export default function GridPage() {
                     onMouseEnter={() => setHoveredCell(idx)}
                     onFocus={() => setHoveredCell(idx)}
                     onBlur={() => setHoveredCell((prev) => (prev === idx ? null : prev))}
-                    onClick={() => setActiveCell(idx)}
+                    onClick={() => {
+                      sfx.paperFlip();
+                      setActiveCell(idx);
+                    }}
                   >
                     {!ended && (
                       <span className="grid-cell-keycap" aria-hidden="true">

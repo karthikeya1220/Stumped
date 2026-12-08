@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { sfx } from '@/lib/audio';
 import { BoltIcon, CheckIcon, GridIcon, PathIcon, TitleRunIcon, TriviaIcon, TrophyIcon, WordleIcon, XIcon } from '@/lib/icons';
@@ -34,9 +34,37 @@ function StatusBadge({ info }: { info?: ModeSummary | null }) {
   return <span className="status-chip active">In Progress</span>;
 }
 
+function useScrollReveal() {
+  const ref = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.06 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, visible };
+}
+
 export default function HubPage() {
   const { hub, hubError, refreshHub } = useApp();
   const router = useRouter();
+  const modesReveal = useScrollReveal();
+  const historyReveal = useScrollReveal();
 
   if (hubError && !hub) {
     return (
@@ -201,7 +229,10 @@ export default function HubPage() {
         </div>
       </section>
 
-      <section className="modes-grid">
+      <section
+        ref={modesReveal.ref}
+        className={`modes-grid reveal-section ${modesReveal.visible ? 'is-visible' : ''}`}
+      >
         {modes.map(({ key, href, title, desc, Icon, reward, featured }, idx) => {
           const info =
             key === 'titlerun' || key === 'auction' || key === 'blitz'
@@ -264,7 +295,11 @@ export default function HubPage() {
         })}
       </section>
 
-      <section className="panel" style={{ padding: 20 }}>
+      <section
+        ref={historyReveal.ref}
+        className={`panel reveal-section ${historyReveal.visible ? 'is-visible' : ''}`}
+        style={{ padding: 20 }}
+      >
         <div
           style={{
             display: 'flex',

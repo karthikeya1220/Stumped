@@ -110,10 +110,14 @@ function updateHUD() {
   const modes = ['wordle', 'grid', 'path', 'trivia'];
   const summary = store.hub?.summary || {};
   const doneCount = modes.filter((m) => summary[m]?.finished).length;
-  document.getElementById('hud-sweep-count').textContent = `${doneCount}/4`;
-  document.getElementById('hud-sweep-pips').innerHTML = modes
-    .map((m) => `<span class="sweep-pip ${summary[m]?.finished ? 'done' : ''}" title="${m}"></span>`)
-    .join('');
+  const sweepCountEl = document.getElementById('hud-sweep-count');
+  if (sweepCountEl) sweepCountEl.textContent = `${doneCount}/4`;
+  const sweepPipsEl = document.getElementById('hud-sweep-pips');
+  if (sweepPipsEl) {
+    sweepPipsEl.innerHTML = modes
+      .map((m) => `<span class="sweep-pip ${summary[m]?.finished ? 'done' : ''}" title="${m}"></span>`)
+      .join('');
+  }
 
   const claimable = (store.hub?.quests || []).filter((q) => q.ready && !q.claimed).length;
   const chalBtn = document.querySelector('[data-route="challenges"]');
