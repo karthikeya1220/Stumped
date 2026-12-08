@@ -21,8 +21,9 @@ body {
   flex-direction: column;
   background-color: var(--base);
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(25, 56, 138, 0.42), transparent 70%),
-    linear-gradient(180deg, #070E1E 0%, #091328 100%);
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(25, 57, 138, 0.55), transparent 70%),
+    radial-gradient(ellipse 50% 30% at 88% 2%, rgba(239, 65, 35, 0.14), transparent 60%),
+    linear-gradient(180deg, #060916 0%, #091128 100%);
   background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-text);
@@ -92,10 +93,11 @@ body {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(7, 14, 30, 0.94);
+  background: rgba(6, 9, 22, 0.95);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, #19398A 0%, #EF4123 35%, #F5A623 50%, #EF4123 65%, #19398A 100%) 1;
 }
 
 .header-inner {
@@ -385,15 +387,16 @@ body {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
+  background: linear-gradient(135deg, #EF4123 0%, #F5A623 100%);
+  border-color: rgba(245, 166, 35, 0.6);
+  color: #060916;
+  font-weight: 800;
+  box-shadow: 0 6px 20px -6px rgba(239, 65, 35, 0.55);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #ffb338;
-  border-color: #ffb338;
+  filter: brightness(1.08);
+  box-shadow: 0 10px 26px -6px rgba(245, 166, 35, 0.6);
 }
 
 .btn-ghost {
@@ -844,11 +847,17 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  min-height: 62px;
+}
+
+.wordle-name-cell.exact-player {
+  background: rgba(21, 128, 61, 0.35);
+  border-color: #22c55e;
 }
 
 .wordle-tile {
   border-radius: var(--radius-sm);
-  padding: 10px 8px;
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -858,32 +867,46 @@ body {
   font-weight: 700;
   font-size: 0.85rem;
   line-height: 1.2;
-  min-height: 58px;
+  min-height: 62px;
+  position: relative;
+}
+
+.wordle-tile.empty {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .tile-exact {
-  background: var(--exact);
-  border: 1px solid var(--exact-edge);
-  color: #fff;
+  background: rgba(21, 128, 61, 0.42);
+  border: 1px solid #22c55e;
+  color: #ecfdf5;
 }
 
 .tile-close {
-  background: var(--close);
-  border: 1px solid var(--close-edge);
-  color: #fff;
+  background: rgba(180, 83, 9, 0.42);
+  border: 1px solid #f59e0b;
+  color: #fffbeb;
 }
 
 .tile-miss {
-  background: var(--miss);
-  border: 1px solid var(--miss-edge);
-  color: var(--ink-2);
+  background: rgba(127, 29, 29, 0.45);
+  border: 1px solid #ef4444;
+  color: #fef2f2;
+}
+
+.tile-dir-miss {
+  background: rgba(91, 33, 182, 0.38);
+  border: 1px solid #a855f7;
+  color: #f5f3ff;
 }
 
 .tile-sub {
-  font-size: 0.68rem;
-  font-weight: 600;
-  opacity: 0.9;
-  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.95;
+  position: absolute;
+  top: 5px;
+  right: 6px;
 }
 
 @keyframes tileFlip {
@@ -899,8 +922,15 @@ body {
 }
 
 .wordle-row.is-new .wordle-tile {
-  animation: tileFlip var(--dur-slow) var(--ease-out) backwards;
+  animation: tileFlip 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
+
+.wordle-row.is-new .wordle-tile:nth-child(2) { animation-delay: 60ms; }
+.wordle-row.is-new .wordle-tile:nth-child(3) { animation-delay: 140ms; }
+.wordle-row.is-new .wordle-tile:nth-child(4) { animation-delay: 220ms; }
+.wordle-row.is-new .wordle-tile:nth-child(5) { animation-delay: 300ms; }
+.wordle-row.is-new .wordle-tile:nth-child(6) { animation-delay: 380ms; }
+.wordle-row.is-new .wordle-tile:nth-child(7) { animation-delay: 460ms; }
 
 /* ==========================================================================
    GAME 2: 3x3 GRID
