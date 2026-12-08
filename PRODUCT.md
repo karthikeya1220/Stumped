@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Primary users:** IPL cricket fans—from casual matchday followers to stat-literate supporters—playing daily 2–5 minute puzzle sessions on mobile web, desktop browsers, or the Capacitor-wrapped iOS/Android app.
+- **Primary users:** IPL cricket fans—from casual matchday followers to stat-literate supporters—playing daily 2–5 minute puzzle sessions on desktop and mobile web browsers.
 - **Core job:** Test IPL player, franchise, and milestone knowledge across daily puzzles, compare rarity and scores with friends, and build streaks.
 
 ## Product Purpose
@@ -22,7 +22,7 @@ Unlike small-roster sports grids, Stumped runs on a server-authoritative Cricshe
 ## Operating Context
 
 - **Session cadence:** Quick daily check-ins (single-board completion, Daily Sweep across modes) and replay rounds.
-- **Input environments:** Touch-first mobile web / Capacitor iOS & Android (`web/capacitor.config.ts`), plus keyboard-driven desktop play (`1`–`9` grid selection, `A`–`D` / `1`–`4` trivia, `Esc` modal dismissal).
+- **Input environments:** Responsive web browsers across desktop and mobile viewports, plus keyboard-driven play (`1`–`9` grid selection, `A`–`D` / `1`–`4` trivia, `Esc` modal dismissal).
 - **Social loop:** Text/emoji grid summary sharing (`shareResult`) and global DP leaderboards.
 
 ## Capabilities and Constraints

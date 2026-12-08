@@ -1,16 +1,3 @@
-import { Capacitor } from '@capacitor/core';
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
-
-function hapticImpact(style: ImpactStyle) {
-  if (!Capacitor.isNativePlatform()) return;
-  Haptics.impact({ style }).catch(() => {});
-}
-
-function hapticNotify(type: NotificationType) {
-  if (!Capacitor.isNativePlatform()) return;
-  Haptics.notification({ type }).catch(() => {});
-}
-
 class SoundEngine {
   enabled: boolean;
   ctx: AudioContext | null = null;
@@ -93,7 +80,6 @@ class SoundEngine {
 
   /** Crisp willow / paper stamp tap for button presses. */
   click() {
-    hapticImpact(ImpactStyle.Light);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -114,7 +100,6 @@ class SoundEngine {
 
   /** Subtle paper rustle for modal open/close and tab switches. */
   paperFlip() {
-    hapticImpact(ImpactStyle.Light);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -123,7 +108,6 @@ class SoundEngine {
 
   /** Willow-on-leather bat knock + chime for valid picks; cult rarity adds harmonic sparkle. */
   batHit(isCult = false) {
-    hapticNotify(NotificationType.Success);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -162,7 +146,6 @@ class SoundEngine {
 
   /** Wooden stump rattle for wrong guesses / lost lives. */
   wicket() {
-    hapticNotify(NotificationType.Error);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
@@ -195,7 +178,6 @@ class SoundEngine {
 
   /** Stadium crowd swell + ascending fanfare for full board wins. */
   roar() {
-    hapticNotify(NotificationType.Success);
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
