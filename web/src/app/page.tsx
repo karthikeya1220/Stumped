@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
+import { TeamLogo } from '@/components/TeamLogo';
 import { sfx } from '@/lib/audio';
 import { BoltIcon, CheckIcon, GridIcon, PathIcon, TitleRunIcon, TriviaIcon, TrophyIcon, WordleIcon, XIcon } from '@/lib/icons';
+import { FRANCHISE_LIST } from '@/lib/teams';
 import type { ModeSummary } from '@/lib/types';
 
 function StatusBadge({ info }: { info?: ModeSummary | null }) {
@@ -65,6 +67,9 @@ export default function HubPage() {
   const router = useRouter();
   const modesReveal = useScrollReveal();
   const historyReveal = useScrollReveal();
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [activeTeamCode, setActiveTeamCode] = useState<string>('CSK');
 
   if (hubError && !hub) {
     return (
@@ -149,29 +154,50 @@ export default function HubPage() {
   ];
 
   const nextUnfinished = (['wordle', 'grid', 'path', 'trivia'] as const).find((m) => !hub.summary[m]?.finished) || 'titlerun';
+  const activeTeam = FRANCHISE_LIST.find((t) => t.code === activeTeamCode) || FRANCHISE_LIST[0];
+
+  const onSpinWheel = () => {
+    if (spinning) return;
+    setSpinning(true);
+    sfx.batHit(true);
+    const pickIdx = Math.floor(Math.random() * FRANCHISE_LIST.length);
+    const stepDeg = 360 / FRANCHISE_LIST.length;
+    const nextAngle = wheelAngle + 720 + (360 - pickIdx * stepDeg);
+    setWheelAngle(nextAngle);
+    setActiveTeamCode(FRANCHISE_LIST[pickIdx].code);
+    setTimeout(() => {
+      setSpinning(false);
+      router.push(`/${nextUnfinished}`);
+    }, 850);
+  };
 
   return (
     <>
       <section className="hub-hero">
-        <div>
+        <div className="hub-hero-copy">
           <h1 className="hub-headline">
-            Daily IPL Matchday #{hub.dayNumber}
-            <svg className="hub-crayon-underline" viewBox="0 0 220 14" fill="none" aria-hidden="true">
+            10 Franchises.{' '}
+            <span className="hub-day-stamp" aria-label={`Matchday ${hub.dayNumber}`}>
+              #{hub.dayNumber}
+            </span>
+            <br />
+            1,000+ Legends.
+            <svg className="hub-crayon-underline" viewBox="0 0 260 16" fill="none" aria-hidden="true">
               <path
-                d="M3 9.5C58 4.2 146 3.5 217 8.5"
+                d="M4 11C68 4.5 178 3.5 256 9.5"
                 stroke="#D83828"
-                strokeWidth="5"
+                strokeWidth="5.5"
                 strokeLinecap="round"
               />
             </svg>
           </h1>
           <p className="hub-lead">
-            Four deterministic daily puzzles synced to IST midnight, plus an infinite Title Run franchise simulator.
-            Complete all four dailies to bank the +500 DP Daily Sweep bonus.
+            Spin the franchise wheel or jump straight into today&apos;s 3×3 Grid, Wordle, Path, and Trivia.
+            Clear all four daily arenas to bank the +500 DP Daily Sweep.
           </p>
           <div className="hub-actions">
             <button
-              className="btn btn-primary"
+              className="btn btn-primary hub-cta-primary"
               type="button"
               onClick={() => {
                 sfx.click();
@@ -183,48 +209,73 @@ export default function HubPage() {
             <Link href="/challenges" className="btn" onClick={() => sfx.click()}>
               Daily Quests
             </Link>
-            <Link href="/leaderboard" className="btn btn-ghost" onClick={() => sfx.click()}>
-              Standings
-            </Link>
+          </div>
+          <div className="hub-meta-row mono">
+            <span>{hub.user.streak}d Streak</span>
+            <span aria-hidden="true">·</span>
+            <span>{hub.completedCount}/4 Daily Sweep</span>
+            <span aria-hidden="true">·</span>
+            <span>{hub.rosterSize} Cricketers</span>
           </div>
         </div>
 
-        <div className="hub-hero-visual">
-          <div className="hub-poster-art" aria-hidden="true">
-            <svg width="240" height="164" viewBox="0 0 240 164" fill="none">
-              <path d="M40 144C95 136 155 138 205 144" stroke="#1450B8" strokeWidth="6" strokeLinecap="round" />
-              <path d="M58 152C102 147 148 148 188 152" stroke="#1450B8" strokeWidth="4" strokeLinecap="round" />
-              <rect x="86" y="34" width="12" height="106" rx="2" fill="#48963B" transform="rotate(-2 86 34)" />
-              <rect x="114" y="30" width="12" height="110" rx="2" fill="#48963B" />
-              <rect x="142" y="34" width="12" height="106" rx="2" fill="#48963B" transform="rotate(2 142 34)" />
-              <rect x="84" y="25" width="34" height="7" rx="2" fill="#1450B8" />
-              <rect x="122" y="25" width="34" height="7" rx="2" fill="#1450B8" />
-              <circle cx="182" cy="72" r="20" fill="#D83828" />
-              <path d="M170 60C177 68 186 76 194 84" stroke="#F2EDE2" strokeWidth="2.4" strokeDasharray="3 3" />
-              <path d="M54 52L70 62" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
-              <path d="M50 74L68 77" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
-              <path d="M188 32L202 22" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="scoreboard-box">
-            <div className="scoreboard-row">
-              <span className="scoreboard-key">IST Calendar Day</span>
-              <span className="scoreboard-val">{hub.day}</span>
+        <div className="hub-wheel-stage">
+          <div className="hub-wheel-shell">
+            <div
+              className="hub-wheel-ring"
+              style={{ transform: `rotate(${wheelAngle}deg)` }}
+            >
+              {FRANCHISE_LIST.map((team, idx) => {
+                const angle = (idx / FRANCHISE_LIST.length) * 360 - 90;
+                const rad = (angle * Math.PI) / 180;
+                const radiusPct = 38;
+                const left = `${50 + radiusPct * Math.cos(rad)}%`;
+                const top = `${50 + radiusPct * Math.sin(rad)}%`;
+                const isSelected = activeTeam.code === team.code;
+                return (
+                  <button
+                    key={team.code}
+                    type="button"
+                    className={`hub-wheel-spoke ${isSelected ? 'active' : ''}`}
+                    style={{
+                      left,
+                      top,
+                      transform: `translate(-50%, -50%) rotate(${-wheelAngle}deg)`,
+                    }}
+                    aria-label={`${team.name} — Play 3×3 Grid`}
+                    onMouseEnter={() => {
+                      setActiveTeamCode(team.code);
+                    }}
+                    onClick={() => {
+                      sfx.click();
+                      setActiveTeamCode(team.code);
+                      router.push('/grid');
+                    }}
+                  >
+                    <TeamLogo code={team.code} size={26} />
+                  </button>
+                );
+              })}
             </div>
-            <div className="scoreboard-row">
-              <span className="scoreboard-key">Daily Sweep</span>
-              <span className="scoreboard-val" style={{ color: 'var(--accent)' }}>
-                {hub.completedCount} / 4
+
+            <button
+              type="button"
+              className={`hub-wheel-center ${spinning ? 'is-spinning' : ''}`}
+              onClick={onSpinWheel}
+              disabled={spinning}
+            >
+              <span className="hub-wheel-center-kicker mono">
+                {spinning ? 'SPINNING' : 'SPIN & PLAY'}
               </span>
-            </div>
-            <div className="scoreboard-row">
-              <span className="scoreboard-key">Verified Roster</span>
-              <span className="scoreboard-val">{hub.rosterSize} Cricketers</span>
-            </div>
-            <div className="scoreboard-row">
-              <span className="scoreboard-key">Best Streak</span>
-              <span className="scoreboard-val">{hub.user.bestStreak} days</span>
-            </div>
+              <span className="hub-wheel-center-main">
+                PLAY<br />TODAY →
+              </span>
+            </button>
+          </div>
+
+          <div className="hub-wheel-caption mono" aria-live="polite">
+            <span className="hub-wheel-dot" style={{ background: activeTeam.primary }} />
+            <span>{activeTeam.name}</span>
           </div>
         </div>
       </section>
