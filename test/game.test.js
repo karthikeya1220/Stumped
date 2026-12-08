@@ -8,7 +8,9 @@ import { MAX_GUESSES, newWordleRun, submitWordleGuess, wordleClue } from '../ser
 import { STARTING_LIVES, newGridRun, revealGrid, submitGridCell } from '../server/game/grid.js';
 import { MAX_MISSES, newPathRun, submitPathGuess } from '../server/game/path.js';
 import { newTriviaRun, submitTriviaAnswer } from '../server/game/trivia.js';
-import { MAX_REROLLS, SLOTS, assignSlot, computeSquadMetrics, newTitleRun, setCaptainSlot, simulateSeason, spinReel } from '../server/game/titlerun.js';
+import { MAX_REROLLS, SLOTS, assignSlot, computeSquadMetrics, draftImpactPlayer, newTitleRun, setCaptainSlot, simulateSeason, spinReel, titleRunPayload, useWildcard } from '../server/game/titlerun.js';
+import { PURSE_LAKHS, SQUAD_SIZE, auctionPayload, bidAuction, newAuctionRun, passAuction } from '../server/game/auction.js';
+import { BLITZ_SECONDS, blitzPayload, newBlitzRun, reviveBlitzRun, submitBlitzGuess } from '../server/game/blitz.js';
 
 test('dailyPuzzles is deterministic per IST day', () => {
   const a = dailyPuzzles('2026-04-18');
@@ -136,4 +138,75 @@ test('title run supports 11-player XI draft with team-year reel candidates, chem
     assert.ok(sim.results.playoffs.mvp);
     assert.ok(sim.results.playoffs.q1.myScore.includes('/'));
   }
+});
+
+test('title run wildcards, impact player, and seeded challenge work', () => {
+  const r1 = newTitleRun({ seed: 'challenge-42' });
+  const r2 = newTitleRun({ seed: 'challenge-42' });
+  assert.equal(r1.current.label, r2.current.label);
+
+  const scout = useWildcard(r1, 'scout');
+  assert.equal(scout.revealed, true);
+  const payload = titleRunPayload(r1);
+  assert.ok(typeof payload.current.candidates[0].sixes === 'number');
+
+  const reroll = useWildcard(r1, 'reroll');
+  assert.equal(reroll.kind, 'reroll');
+  assert.equal(r1.wildcards.reroll, false);
+
+  assignSlot(r1, 0, r1.current.candidates[0].playerId);
+  const swap = useWildcard(r1, 'swap', 0);
+  assert.equal(swap.slotIndex, 0);
+  assert.equal(r1.slots[0].card, null);
+
+  const impact = draftImpactPlayer(r1);
+  assert.ok(impact.impactPlayer);
+});
+
+test('auction enforces purse, hidden sixes in sixes mode, bidding, and pass', () => {
+  const run = newAuctionRun({ variant: 'sixes', franchise: 'CSK' });
+  assert.equal(run.purse, PURSE_LAKHS);
+  assert.equal(run.squad.length, 0);
+
+  const payload = auctionPayload(run);
+  assert.equal(payload.squadSize, SQUAD_SIZE);
+  assert.equal(payload.lot.sixes, undefined);
+
+  const bidRes = bidAuction(run, payload.nextBid + 200);
+  assert.ok(bidRes.soldTo || bidRes.holder);
+
+  if (!run.finished && run.lot) {
+    const passRes = passAuction(run);
+    assert.ok(passRes.soldTo !== undefined || passRes.rtm);
+  }
+});
+
+test('blitz hides right stat until finished, tracks streak, and supports second chance', () => {
+  const run = newBlitzRun({ variant: 'sixes' });
+  const p = blitzPayload(run);
+  assert.equal(p.seconds, BLITZ_SECONDS);
+  assert.equal(typeof p.left.value, 'number');
+  assert.equal(p.right.value, undefined);
+
+  const leftVal = PLAYERS.find((x) => x.id === run.leftId).sixes ?? 0;
+  const rightVal = PLAYERS.find((x) => x.id === run.rightId).sixes ?? 0;
+  const rightGuess = rightVal >= leftVal ? 'higher' : 'lower';
+  const wrongGuess = rightGuess === 'higher' ? 'lower' : 'higher';
+
+  const win = submitBlitzGuess(run, rightGuess);
+  assert.equal(win.correct, true);
+  assert.equal(run.streak, 1);
+
+  const l2 = PLAYERS.find((x) => x.id === run.leftId).sixes ?? 0;
+  const r2 = PLAYERS.find((x) => x.id === run.rightId).sixes ?? 0;
+  const wrongGuess2 = r2 >= l2 ? 'lower' : 'higher';
+  const lose = submitBlitzGuess(run, wrongGuess2);
+  assert.equal(lose.correct, false);
+  assert.equal(run.finished, true);
+  assert.equal(typeof blitzPayload(run).right.value, 'number');
+
+  const revived = reviveBlitzRun(run);
+  assert.equal(revived.revived, true);
+  assert.equal(run.finished, false);
+  assert.equal(run.streak, 1);
 });

@@ -6,19 +6,35 @@ import { dailyPuzzles, msUntilReset, todayIST } from '../daily.js';
 import { loadRun, saveRun } from '../runs.js';
 import { sql, tx } from '../db.js';
 import { grantRewards, spendCoins, publicUser, bumpQuests, questsWithProgress, recordModeCompletion, findUser } from '../progress.js';
-import { MAX_GUESSES, newWordleRun, submitWordleGuess } from '../game/wordle.js';
+import { MAX_GUESSES, freeWordleClues, newWordleRun, submitWordleGuess } from '../game/wordle.js';
 import { STARTING_LIVES, gridFilled, newGridRun, revealGrid, submitGridCell } from '../game/grid.js';
 import { MAX_MISSES, newPathRun, submitPathGuess } from '../game/path.js';
 import { newTriviaRun, submitTriviaAnswer } from '../game/trivia.js';
 import {
   MAX_REROLLS,
   assignSlot,
+  draftImpactPlayer,
   newTitleRun,
   setCaptainSlot,
   simulateSeason,
   spinReel,
   titleRunPayload,
+  useWildcard,
 } from '../game/titlerun.js';
+import {
+  auctionPayload,
+  bidAuction,
+  newAuctionRun,
+  passAuction,
+  resolveRtm,
+} from '../game/auction.js';
+import {
+  SECOND_CHANCE_COST,
+  blitzPayload,
+  newBlitzRun,
+  reviveBlitzRun,
+  submitBlitzGuess,
+} from '../game/blitz.js';
 import { fail } from '../http.js';
 
 export const gameRouter = express.Router();
@@ -105,6 +121,33 @@ gameRouter.get('/players', (req, res) => {
   res.json({ players: searchPlayers(query, 8) });
 });
 
+const photoCache = new Map();
+
+gameRouter.get('/player-photo', async (req, res) => {
+  const name = String(req.query.name ?? '').trim().slice(0, 80);
+  if (!name) return res.json({ url: null });
+  if (photoCache.has(name)) {
+    return res.json({ url: photoCache.get(name) });
+  }
+  try {
+    const slug = encodeURIComponent(name.replace(/\s+/g, '_'));
+    const resp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, {
+      headers: { 'User-Agent': 'StumpedCricketGame/1.0' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!resp.ok) {
+      photoCache.set(name, null);
+      return res.json({ url: null });
+    }
+    const data = await resp.json();
+    const url = data?.thumbnail?.source ?? null;
+    photoCache.set(name, url);
+    return res.json({ url });
+  } catch {
+    return res.json({ url: null });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Wordle
 // ---------------------------------------------------------------------------
@@ -121,6 +164,7 @@ function wordlePayload(run, target, day) {
       clue: guess.clue,
     })),
     hints: run.hints ?? [],
+    freeClues: freeWordleClues(target, run.guesses.length),
     target: run.status === 'playing' ? null : publicPlayer(target),
     reward: { dp: 150, coins: 50, xp: 120 },
   };
@@ -761,7 +805,32 @@ gameRouter.post('/titlerun/simulate', (req, res) => {
 gameRouter.post('/titlerun/reset', (req, res) => {
   const day = todayIST();
   const stored = loadTitleRun(req.user.id);
-  const run = newTitleRun();
+  const seed = req.body?.seed ? String(req.body.seed).slice(0, 32) : null;
+  const run = newTitleRun({ seed });
+  saveTitleRun(req.user.id, run, stored?.day ?? null);
+  res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
+});
+
+gameRouter.post('/titlerun/wildcard', (req, res) => {
+  const kind = String(req.body?.kind ?? '');
+  const slot = req.body?.slot === undefined ? null : int(req.body?.slot);
+  const day = todayIST();
+  const stored = loadTitleRun(req.user.id);
+  const run = stored?.run ?? newTitleRun();
+
+  const applied = useWildcard(run, kind, slot);
+  if (applied.error) return fail(res, 400, applied.error);
+  saveTitleRun(req.user.id, run, stored?.day ?? null);
+  res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
+});
+
+gameRouter.post('/titlerun/impact', (req, res) => {
+  const day = todayIST();
+  const stored = loadTitleRun(req.user.id);
+  const run = stored?.run ?? newTitleRun();
+
+  const applied = draftImpactPlayer(run);
+  if (applied.error) return fail(res, 400, applied.error);
   saveTitleRun(req.user.id, run, stored?.day ?? null);
   res.json(titleEnvelope(req.user.id, run, day, { maxRerolls: MAX_REROLLS }));
 });
@@ -785,6 +854,207 @@ gameRouter.post('/titlerun/boost', (req, res) => {
     titleEnvelope(req.user.id, outcome.run, day, {
       maxRerolls: MAX_REROLLS,
       notice: '+3 Reel Re-rolls added (-25 CR)',
+    }),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// IPL Mega Auction (persistent, replayable)
+// ---------------------------------------------------------------------------
+function loadAuctionRun(userId) {
+  const row = sql('SELECT state, day FROM auction_runs WHERE user_id = ?').get(userId);
+  if (!row) return null;
+  return { run: JSON.parse(row.state), day: row.day };
+}
+
+function saveAuctionRun(userId, run, day) {
+  sql(
+    `INSERT INTO auction_runs (user_id, state, day, awarded, updated_at)
+     VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT (user_id) DO UPDATE SET state = excluded.state, day = excluded.day, updated_at = excluded.updated_at`,
+  ).run(userId, JSON.stringify(run), day, Date.now());
+}
+
+function auctionEnvelope(userId, run, day, extra = {}) {
+  return {
+    state: auctionPayload(run),
+    user: publicUser(findUser(userId)),
+    quests: questsWithProgress(userId, day),
+    ...extra,
+  };
+}
+
+function maybeRewardAuction(userId, run, storedDay, day) {
+  if (!run.finished || storedDay === day) return null;
+  const rewards = run.won ? { xp: 180, dp: 260, coins: 90 } : { xp: 70, dp: 90, coins: 25 };
+  grantRewards(userId, day, 'auction', rewards);
+  return rewards;
+}
+
+gameRouter.get('/auction', (req, res) => {
+  const day = todayIST();
+  const stored = loadAuctionRun(req.user.id);
+  const run = stored?.run ?? newAuctionRun();
+  if (!stored) saveAuctionRun(req.user.id, run, null);
+  res.json(auctionEnvelope(req.user.id, run, day));
+});
+
+gameRouter.post('/auction/start', (req, res) => {
+  const day = todayIST();
+  const stored = loadAuctionRun(req.user.id);
+  const variant = req.body?.variant === 'season' ? 'season' : 'sixes';
+  const franchise = String(req.body?.franchise ?? 'CSK').toUpperCase();
+  const run = newAuctionRun({ variant, franchise });
+  saveAuctionRun(req.user.id, run, stored?.day ?? null);
+  res.json(auctionEnvelope(req.user.id, run, day));
+});
+
+gameRouter.post('/auction/bid', (req, res) => {
+  const day = todayIST();
+  const stored = loadAuctionRun(req.user.id);
+  const run = stored?.run ?? newAuctionRun();
+  const max = req.body?.max === undefined || req.body?.max === null ? null : int(req.body.max);
+
+  const applied = bidAuction(run, max);
+  if (applied.error) return fail(res, 400, applied.error);
+
+  const rewards = tx(() => {
+    const r = maybeRewardAuction(req.user.id, run, stored?.day, day);
+    saveAuctionRun(req.user.id, run, r ? day : stored?.day ?? null);
+    return r;
+  });
+  res.json(auctionEnvelope(req.user.id, run, day, { result: applied, rewards }));
+});
+
+gameRouter.post('/auction/pass', (req, res) => {
+  const day = todayIST();
+  const stored = loadAuctionRun(req.user.id);
+  const run = stored?.run ?? newAuctionRun();
+
+  const applied = passAuction(run);
+  if (applied.error) return fail(res, 400, applied.error);
+
+  const rewards = tx(() => {
+    const r = maybeRewardAuction(req.user.id, run, stored?.day, day);
+    saveAuctionRun(req.user.id, run, r ? day : stored?.day ?? null);
+    return r;
+  });
+  res.json(auctionEnvelope(req.user.id, run, day, { result: applied, rewards }));
+});
+
+gameRouter.post('/auction/rtm', (req, res) => {
+  const day = todayIST();
+  const stored = loadAuctionRun(req.user.id);
+  const run = stored?.run ?? newAuctionRun();
+  const accept = Boolean(req.body?.accept);
+
+  const applied = resolveRtm(run, accept);
+  if (applied.error) return fail(res, 400, applied.error);
+
+  const rewards = tx(() => {
+    const r = maybeRewardAuction(req.user.id, run, stored?.day, day);
+    saveAuctionRun(req.user.id, run, r ? day : stored?.day ?? null);
+    return r;
+  });
+  res.json(auctionEnvelope(req.user.id, run, day, { result: applied, rewards }));
+});
+
+// ---------------------------------------------------------------------------
+// 10s Blitz (Higher or Out)
+// ---------------------------------------------------------------------------
+function loadBlitzRun(userId) {
+  const row = sql('SELECT state, best_streak, day FROM blitz_runs WHERE user_id = ?').get(userId);
+  if (!row) return null;
+  return { run: JSON.parse(row.state), bestStreak: row.best_streak ?? 0, day: row.day };
+}
+
+function saveBlitzRun(userId, run, day) {
+  sql(
+    `INSERT INTO blitz_runs (user_id, state, best_streak, day, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET
+       state = excluded.state,
+       best_streak = MAX(blitz_runs.best_streak, excluded.best_streak),
+       day = excluded.day,
+       updated_at = excluded.updated_at`,
+  ).run(userId, JSON.stringify(run), run.bestStreak ?? 0, day, Date.now());
+}
+
+function blitzEnvelope(userId, run, day, extra = {}) {
+  return {
+    state: blitzPayload(run),
+    user: publicUser(findUser(userId)),
+    quests: questsWithProgress(userId, day),
+    ...extra,
+  };
+}
+
+gameRouter.get('/blitz', (req, res) => {
+  const day = todayIST();
+  const stored = loadBlitzRun(req.user.id);
+  const run = stored?.run ?? newBlitzRun();
+  if (!stored) saveBlitzRun(req.user.id, run, null);
+  res.json(blitzEnvelope(req.user.id, run, day));
+});
+
+gameRouter.post('/blitz/start', (req, res) => {
+  const day = todayIST();
+  const stored = loadBlitzRun(req.user.id);
+  const variant = req.body?.variant === 'sixes' ? 'sixes' : 'mixed';
+  const run = newBlitzRun({ variant, bestStreak: stored?.bestStreak ?? 0 });
+  saveBlitzRun(req.user.id, run, stored?.day ?? null);
+  res.json(blitzEnvelope(req.user.id, run, day));
+});
+
+gameRouter.post('/blitz/guess', (req, res) => {
+  const day = todayIST();
+  const stored = loadBlitzRun(req.user.id);
+  const run = stored?.run ?? newBlitzRun();
+  const guess = String(req.body?.guess ?? '');
+
+  const applied = submitBlitzGuess(run, guess);
+  if (applied.error) return fail(res, 400, applied.error);
+
+  const rewards = tx(() => {
+    let r = null;
+    if (run.finished && stored?.day !== day && run.streak > 0) {
+      r = { xp: 40 + run.streak * 10, dp: 50 + run.streak * 15, coins: Math.min(80, 10 + run.streak * 5) };
+      grantRewards(req.user.id, day, 'blitz', r);
+    }
+    saveBlitzRun(req.user.id, run, r ? day : stored?.day ?? null);
+    return r;
+  });
+
+  res.json(blitzEnvelope(req.user.id, run, day, { result: applied, rewards }));
+});
+
+gameRouter.post('/blitz/chance', (req, res) => {
+  const day = todayIST();
+  const stored = loadBlitzRun(req.user.id);
+  const run = stored?.run;
+  if (!run || !run.finished) return fail(res, 400, 'No finished run to revive.');
+
+  const outcome = tx(() => {
+    let spentFree = false;
+    if ((run.freeChances ?? 0) > 0) {
+      run.freeChances -= 1;
+      spentFree = true;
+    } else {
+      const spent = spendCoins(req.user.id, day, 'blitz-chance', SECOND_CHANCE_COST);
+      if (!spent.ok) return { error: spent.error };
+    }
+    const revived = reviveBlitzRun(run);
+    if (revived.error) return { error: revived.error };
+    saveBlitzRun(req.user.id, run, stored?.day ?? null);
+    return { spentFree, revived };
+  });
+
+  if (outcome.error) return fail(res, 400, outcome.error);
+  res.json(
+    blitzEnvelope(req.user.id, run, day, {
+      notice: outcome.spentFree
+        ? 'Free Second Chance used — keep your streak alive!'
+        : `Second Chance used (-${SECOND_CHANCE_COST} CR)`,
     }),
   );
 });

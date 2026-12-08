@@ -83,27 +83,30 @@ for (const player of PLAYERS) {
       matches: player.matches,
       runs: player.runs,
       wickets: player.wickets,
+      sixes: player.sixes ?? 0,
     });
   }
 }
 
 const TEAM_YEAR_POOL = [...TEAM_YEAR_MAP.values()].filter((entry) => entry.players.length >= 2);
 
-function drawReelStop(excludeIds = new Set(), prevLabel = null) {
+function drawReelStop(excludeIds = new Set(), prevLabel = null, rng = null) {
+  const rand = rng || ((n) => crypto.randomInt(0, n));
   const eligible = TEAM_YEAR_POOL.filter(
     (entry) =>
       `${entry.team} ${entry.year}` !== prevLabel &&
       entry.players.some((p) => !excludeIds.has(p.playerId)),
   );
   const source = eligible.length ? eligible : TEAM_YEAR_POOL;
-  const picked = source[crypto.randomInt(0, source.length)];
+  const picked = source[rand(source.length)];
 
   const available = picked.players.filter((p) => !excludeIds.has(p.playerId));
   const pool = available.length ? available : picked.players;
   const sorted = [...pool].sort((a, b) => b.rating - a.rating);
   const first = sorted[0];
   const second = sorted.find((p) => p.playerId !== first.playerId && p.role !== first.role) || sorted[1];
-  const candidates = second ? [first, second] : [first];
+  const third = sorted.find((p) => p.playerId !== first.playerId && p.playerId !== second?.playerId) || sorted[2];
+  const candidates = [first, second, third].filter(Boolean);
 
   return {
     team: picked.team,
@@ -114,15 +117,36 @@ function drawReelStop(excludeIds = new Set(), prevLabel = null) {
   };
 }
 
-function draftedPlayerIds(run) {
-  return new Set(run.slots.map((s) => s.card?.playerId).filter(Boolean));
+function makeSeededRand(seed) {
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    state ^= seed.charCodeAt(i);
+    state = Math.imul(state, 16777619);
+  }
+  return (n) => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state % n;
+  };
 }
 
-export function newTitleRun() {
+function draftedPlayerIds(run) {
+  const ids = new Set(run.slots.map((s) => s.card?.playerId).filter(Boolean));
+  if (run.impactPlayer?.playerId) ids.add(run.impactPlayer.playerId);
+  return ids;
+}
+
+export function newTitleRun(options = {}) {
+  const seed = options.seed ? String(options.seed).slice(0, 32) : null;
+  const rng = seed ? makeSeededRand(`${seed}:0`) : null;
   return {
     rerolls: MAX_REROLLS,
-    current: drawReelStop(),
+    wildcards: { reroll: true, scout: true, swap: true },
+    revealed: false,
+    seed,
+    spinCount: 0,
+    current: drawReelStop(new Set(), null, rng),
     captainSlot: 0,
+    impactPlayer: null,
     slots: SLOTS.map((slot) => ({ key: slot.key, card: null })),
     results: null,
     status: 'drafting',
@@ -163,19 +187,88 @@ export function computeSquadMetrics(run) {
   const chemistryBonus = Math.min(6, chemistryPairs.reduce((sum, p) => sum + (p.count - 1), 0));
   const captainSlot = run.captainSlot ?? 0;
   const captainBonus = run.slots[captainSlot]?.card ? 1 : 0;
+  const impactBonus = run.impactPlayer ? 2 : 0;
+  const totalSixes = filled.reduce(
+    (sum, item) => sum + (item.card.sixes ?? 0) * (item.index === captainSlot ? 2 : 1),
+    0,
+  );
+  const champCount = filled.filter((item) => item.card.champion).length;
+  const synergies = [
+    ...chemistryPairs.filter((p) => p.count >= 3).map((p) => `${p.team} Core (${p.count})`),
+    ...(champCount >= 5 ? [`Champions Pedigree (${champCount})`] : []),
+    ...(totalSixes >= 1111 ? ['1111+ Sixes Powerhouse'] : []),
+  ];
 
   const baseOvr = Math.round(filled.reduce((sum, item) => sum + item.card.rating, 0) / filled.length);
-  const totalOvr = Math.min(99, baseOvr + fitBonus + chemistryBonus + captainBonus);
+  const totalOvr = Math.min(99, baseOvr + fitBonus + chemistryBonus + captainBonus + impactBonus);
 
-  return { baseOvr, fitBonus, chemistryBonus, captainBonus, totalOvr, chemistryPairs, fitCount };
+  return {
+    baseOvr,
+    fitBonus,
+    chemistryBonus,
+    captainBonus,
+    impactBonus,
+    totalOvr,
+    totalSixes,
+    chemistryPairs,
+    synergies,
+    fitCount,
+  };
+}
+
+function nextStop(run) {
+  run.spinCount = (run.spinCount ?? 0) + 1;
+  run.revealed = false;
+  const rng = run.seed ? makeSeededRand(`${run.seed}:${run.spinCount}`) : null;
+  return drawReelStop(draftedPlayerIds(run), run.current?.label, rng);
 }
 
 export function spinReel(run) {
   if (run.results) return { error: 'Start a new draft to keep spinning.' };
   if (run.rerolls <= 0) return { error: 'No re-rolls left.' };
   run.rerolls -= 1;
-  run.current = drawReelStop(draftedPlayerIds(run), run.current?.label);
+  run.current = nextStop(run);
   return { rerolls: run.rerolls, current: run.current };
+}
+
+export function useWildcard(run, kind, slotIndex = null) {
+  if (run.results) return { error: 'This season is already simulated.' };
+  run.wildcards = run.wildcards || { reroll: true, scout: true, swap: true };
+  if (!['reroll', 'scout', 'swap'].includes(kind)) return { error: 'Unknown wildcard.' };
+  if (!run.wildcards[kind]) return { error: `The ${kind} wildcard is already used.` };
+
+  if (kind === 'reroll') {
+    if (!run.current) return { error: 'No active reel offer to reroll.' };
+    run.wildcards.reroll = false;
+    run.current = nextStop(run);
+    return { kind, current: run.current };
+  }
+  if (kind === 'scout') {
+    if (!run.current) return { error: 'No active reel offer to scout.' };
+    run.wildcards.scout = false;
+    run.revealed = true;
+    return { kind, revealed: true };
+  }
+  // swap
+  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= SLOTS.length) {
+    return { error: 'Pick a drafted slot to swap out.' };
+  }
+  if (!run.slots[slotIndex]?.card) return { error: 'That slot is empty.' };
+  run.wildcards.swap = false;
+  run.slots[slotIndex].card = null;
+  run.status = 'drafting';
+  if (!run.current) run.current = nextStop(run);
+  return { kind, slotIndex };
+}
+
+export function draftImpactPlayer(run) {
+  if (run.results) return { error: 'This season is already simulated.' };
+  if (run.impactPlayer) return { error: 'Impact Player already drafted.' };
+  const stop = drawReelStop(draftedPlayerIds(run), run.current?.label);
+  const pick = stop.candidates[0];
+  if (!pick) return { error: 'No Impact Player available.' };
+  run.impactPlayer = pick;
+  return { impactPlayer: pick };
 }
 
 export function setCaptainSlot(run, slotIndex) {
@@ -210,21 +303,32 @@ export function assignSlot(run, slotIndex, playerId = null) {
 
   const complete = run.slots.every((slot) => slot.card !== null);
   run.status = complete ? 'ready' : 'drafting';
-  run.current = complete ? null : drawReelStop(drafted, run.current.label);
+  run.current = complete ? null : nextStop(run);
   return { slotIndex, complete };
 }
 
-function simT20Match(winProb) {
+const PITCHES = ['Chinnaswamy Flat', 'Chepauk Spin', 'Wankhede Bounce', 'Eden Seam'];
+
+function simT20Match(winProb, pitch = null) {
+  const superOver = crypto.randomInt(0, 20) === 0;
   const won = crypto.randomInt(0, 1000) / 1000 < winProb;
   const baseRuns = 165 + crypto.randomInt(0, 48);
-  const diff = 4 + crypto.randomInt(0, 32);
+  const diff = superOver ? 0 : 4 + crypto.randomInt(0, 32);
   const myScore = won ? baseRuns : Math.max(120, baseRuns - diff);
   const oppScore = won ? Math.max(120, baseRuns - diff) : baseRuns;
   const myWkts = crypto.randomInt(2, 9);
   const oppWkts = crypto.randomInt(3, 10);
-  const margin = won ? `Won by ${myScore - oppScore} runs` : `Lost by ${oppScore - myScore} runs`;
+  const margin = superOver
+    ? won
+      ? 'Won in Super Over!'
+      : 'Lost in Super Over'
+    : won
+      ? `Won by ${myScore - oppScore} runs`
+      : `Lost by ${oppScore - myScore} runs`;
   return {
     won,
+    superOver,
+    pitch: pitch ?? PITCHES[crypto.randomInt(0, PITCHES.length)],
     myScore: `${myScore}/${myWkts}`,
     oppScore: `${oppScore}/${oppWkts}`,
     runDiff: myScore - oppScore,
@@ -254,6 +358,8 @@ export function simulateSeason(run) {
       match,
       opponent,
       won: sim.won,
+      superOver: sim.superOver,
+      pitch: sim.pitch,
       myScore: sim.myScore,
       oppScore: sim.oppScore,
       margin: sim.margin,
@@ -309,32 +415,42 @@ export function simulateSeason(run) {
   return { results: run.results };
 }
 
-function sanitizeCard(card) {
+function sanitizeCard(card, reveal = false) {
   if (!card) return null;
-  const { rating: _rating, ...rest } = card;
+  if (reveal) return card;
+  const { rating: _rating, sixes: _sixes, ...rest } = card;
   return rest;
 }
 
 export function titleRunPayload(run) {
   const metrics = computeSquadMetrics(run);
+  const revealCurrent = Boolean(run.revealed || run.results);
+  const revealLineup = Boolean(run.results);
   return {
     rerolls: run.rerolls,
+    wildcards: run.wildcards ?? { reroll: true, scout: true, swap: true },
+    revealed: Boolean(run.revealed),
+    seed: run.seed ?? null,
     captainSlot: run.captainSlot ?? 0,
+    impactPlayer: sanitizeCard(run.impactPlayer, revealLineup),
     metrics: {
       fitCount: metrics.fitCount,
       chemistryPairs: metrics.chemistryPairs,
+      synergies: metrics.synergies,
+      totalSixes: revealLineup ? metrics.totalSixes : null,
+      impactBonus: metrics.impactBonus,
     },
     current: run.current
       ? {
           ...run.current,
-          candidates: (run.current.candidates || []).slice(0, 2).map(sanitizeCard),
+          candidates: (run.current.candidates || []).slice(0, 3).map((c) => sanitizeCard(c, revealCurrent)),
         }
       : null,
     slots: run.slots.map((slot, index) => ({
       key: slot.key,
       name: SLOTS[index].name,
       roles: SLOTS[index].roles,
-      card: sanitizeCard(slot.card),
+      card: sanitizeCard(slot.card, revealLineup),
     })),
     results: run.results,
     status: run.status,

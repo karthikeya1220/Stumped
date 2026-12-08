@@ -59,3 +59,32 @@ export function submitWordleGuess(run, guessPlayer, targetPlayer) {
     won: run.status === 'won',
   };
 }
+
+export function freeWordleClues(target, guessCount = 0) {
+  if (!target) return [];
+  const debutBand =
+    target.debut <= 2012 ? '2008–2012 OG' : target.debut <= 2018 ? '2013–2018 Era' : '2019+ New Gen';
+  const initials = target.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => `${w[0]}${'·'.repeat(Math.max(1, Math.min(4, w.length - 1)))}`)
+    .join(' ');
+  const clues = [
+    {
+      label: 'Profile',
+      value: `${target.country === 'India' ? '🇮🇳 Indian' : '🌍 Overseas'} · ${target.role}`,
+      unlockedAt: 0,
+    },
+    {
+      label: 'IPL Era',
+      value: `${debutBand} · ${target.teams?.length ?? 1} franchise${(target.teams?.length ?? 1) > 1 ? 's' : ''}`,
+      unlockedAt: 2,
+    },
+    {
+      label: 'Name Pattern',
+      value: initials,
+      unlockedAt: 4,
+    },
+  ];
+  return clues.filter((c) => guessCount >= c.unlockedAt);
+}

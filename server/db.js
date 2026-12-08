@@ -92,6 +92,22 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS auction_runs (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    state      TEXT    NOT NULL,
+    day        TEXT,
+    awarded    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS blitz_runs (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    state      TEXT    NOT NULL,
+    best_streak INTEGER NOT NULL DEFAULT 0,
+    day        TEXT,
+    updated_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS grid_picks (
     board_index INTEGER NOT NULL,
     cell_index  INTEGER NOT NULL,
