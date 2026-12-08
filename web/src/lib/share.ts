@@ -1,10 +1,7 @@
-import { Capacitor } from '@capacitor/core';
-import { Share } from '@capacitor/share';
-
 export async function shareResult(title: string, text: string): Promise<'shared' | 'copied'> {
-  if (Capacitor.isNativePlatform()) {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
-      await Share.share({ title, text, dialogTitle: title });
+      await navigator.share({ title, text });
       return 'shared';
     } catch {
       // Fall back to clipboard if user cancels or share sheet unavailable
