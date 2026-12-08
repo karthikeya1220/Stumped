@@ -126,7 +126,17 @@ export default function HubPage() {
     <>
       <section className="hub-hero">
         <div>
-          <h1 className="hub-headline">Daily IPL Matchday #{hub.dayNumber}</h1>
+          <h1 className="hub-headline">
+            Daily IPL Matchday #{hub.dayNumber}
+            <svg className="hub-crayon-underline" viewBox="0 0 220 14" fill="none" aria-hidden="true">
+              <path
+                d="M3 9.5C58 4.2 146 3.5 217 8.5"
+                stroke="#D83828"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </h1>
           <p className="hub-lead">
             Four deterministic daily puzzles synced to IST midnight, plus an infinite Title Run franchise simulator.
             Complete all four dailies to bank the +500 DP Daily Sweep bonus.
@@ -151,34 +161,67 @@ export default function HubPage() {
           </div>
         </div>
 
-        <div className="scoreboard-box">
-          <div className="scoreboard-row">
-            <span className="scoreboard-key">IST Calendar Day</span>
-            <span className="scoreboard-val">{hub.day}</span>
+        <div className="hub-hero-visual">
+          <div className="hub-poster-art" aria-hidden="true">
+            <svg width="240" height="164" viewBox="0 0 240 164" fill="none">
+              <path d="M40 144C95 136 155 138 205 144" stroke="#1450B8" strokeWidth="6" strokeLinecap="round" />
+              <path d="M58 152C102 147 148 148 188 152" stroke="#1450B8" strokeWidth="4" strokeLinecap="round" />
+              <rect x="86" y="34" width="12" height="106" rx="2" fill="#48963B" transform="rotate(-2 86 34)" />
+              <rect x="114" y="30" width="12" height="110" rx="2" fill="#48963B" />
+              <rect x="142" y="34" width="12" height="106" rx="2" fill="#48963B" transform="rotate(2 142 34)" />
+              <rect x="84" y="25" width="34" height="7" rx="2" fill="#1450B8" />
+              <rect x="122" y="25" width="34" height="7" rx="2" fill="#1450B8" />
+              <circle cx="182" cy="72" r="20" fill="#D83828" />
+              <path d="M170 60C177 68 186 76 194 84" stroke="#F2EDE2" strokeWidth="2.4" strokeDasharray="3 3" />
+              <path d="M54 52L70 62" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
+              <path d="M50 74L68 77" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
+              <path d="M188 32L202 22" stroke="#D83828" strokeWidth="4" strokeLinecap="round" />
+            </svg>
           </div>
-          <div className="scoreboard-row">
-            <span className="scoreboard-key">Daily Sweep</span>
-            <span className="scoreboard-val" style={{ color: 'var(--accent)' }}>
-              {hub.completedCount} / 4
-            </span>
-          </div>
-          <div className="scoreboard-row">
-            <span className="scoreboard-key">Verified Roster</span>
-            <span className="scoreboard-val">{hub.rosterSize} Cricketers</span>
-          </div>
-          <div className="scoreboard-row">
-            <span className="scoreboard-key">Best Streak</span>
-            <span className="scoreboard-val">{hub.user.bestStreak} days</span>
+          <div className="scoreboard-box">
+            <div className="scoreboard-row">
+              <span className="scoreboard-key">IST Calendar Day</span>
+              <span className="scoreboard-val">{hub.day}</span>
+            </div>
+            <div className="scoreboard-row">
+              <span className="scoreboard-key">Daily Sweep</span>
+              <span className="scoreboard-val" style={{ color: 'var(--accent)' }}>
+                {hub.completedCount} / 4
+              </span>
+            </div>
+            <div className="scoreboard-row">
+              <span className="scoreboard-key">Verified Roster</span>
+              <span className="scoreboard-val">{hub.rosterSize} Cricketers</span>
+            </div>
+            <div className="scoreboard-row">
+              <span className="scoreboard-key">Best Streak</span>
+              <span className="scoreboard-val">{hub.user.bestStreak} days</span>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="modes-grid">
-        {modes.map(({ key, href, title, desc, Icon, reward, featured }) => {
+        {modes.map(({ key, href, title, desc, Icon, reward, featured }, idx) => {
           const info =
             key === 'titlerun' || key === 'auction' || key === 'blitz'
               ? null
               : hub.summary[key];
+          const tabTone = idx % 3 === 0 ? '' : idx % 3 === 1 ? 'poppy' : 'leaf';
+          const tabLabel =
+            key === 'wordle'
+              ? 'WORDLE'
+              : key === 'grid'
+                ? '3×3 GRID'
+                : key === 'path'
+                  ? 'STINTS'
+                  : key === 'trivia'
+                    ? 'QUIZ'
+                    : key === 'titlerun'
+                      ? 'DYNASTY'
+                      : key === 'auction'
+                        ? 'AUCTION'
+                        : 'BLITZ';
           return (
             <button
               key={key}
@@ -190,6 +233,7 @@ export default function HubPage() {
               }}
             >
               <div>
+                <span className={`mode-cut-tab ${tabTone}`}>{tabLabel}</span>
                 <div className="mode-card-top">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div className="mode-icon-box">

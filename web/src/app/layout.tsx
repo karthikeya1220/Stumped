@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Barlow_Condensed, DM_Sans, JetBrains_Mono } from 'next/font/google';
+import { DM_Sans, JetBrains_Mono, Patrick_Hand } from 'next/font/google';
 import './globals.css';
 import { AccountModal } from '@/components/AccountModal';
 import { AppProvider } from '@/components/AppProvider';
 import { BroadcastHeader } from '@/components/BroadcastHeader';
 
-const barlow = Barlow_Condensed({
+const patrickHand = Patrick_Hand({
   subsets: ['latin'],
-  weight: ['700', '800'],
-  variable: '--font-barlow',
+  weight: ['400'],
+  variable: '--font-patrick-hand',
 });
 
 const dmSans = DM_Sans({
@@ -42,12 +42,12 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#070E1E',
+  themeColor: '#F2EDE2',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${barlow.variable} ${dmSans.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${patrickHand.variable} ${dmSans.variable} ${jetbrains.variable}`}>
       <body>
         <AppProvider>
           <BroadcastHeader />

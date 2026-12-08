@@ -1,91 +1,75 @@
 /* ==========================================================================
-   Stumped — Locked Design Token System
-   Aesthetic: Stadium Broadcast Editorial
+   Stumped — Cut-Paper Wit Poster Design System
    ========================================================================== */
 
 :root {
   /* TYPE — 1.250 Major Third scale */
-  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-display: 'Patrick Hand', system-ui, sans-serif;
   --font-text: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --step--1: 0.8rem;
-  /* 12.8px */
   --step-0: 1rem;
-  /* 16px */
   --step-1: 1.25rem;
-  /* 20px */
   --step-2: 1.563rem;
-  /* 25px */
   --step-3: 1.953rem;
-  /* 31.25px */
   --step-4: 2.441rem;
-  /* 39px */
   --step-5: 3.052rem;
-  /* 48.8px */
 
   /* SPACE — 4px base unit */
   --space-3xs: 0.25rem;
-  /* 4px */
   --space-2xs: 0.5rem;
-  /* 8px */
   --space-xs: 0.75rem;
-  /* 12px */
   --space-s: 1rem;
-  /* 16px */
   --space-m: 1.5rem;
-  /* 24px */
   --space-l: 2rem;
-  /* 32px */
   --space-xl: 3rem;
-  /* 48px */
   --space-2xl: 4.5rem;
-  /* 72px */
 
-  /* COLOR — Official IPL Broadcast (Royal Blue, Saffron Orange & Trophy Gold) */
-  --base: #060916;
-  --surface: #0D142B;
-  --surface-2: #141F42;
-  --surface-3: #1C2C5C;
+  /* COLOR — Cut-Paper Wit Poster (Warm Paper, Cobalt, Leaf Green & Poppy Red) */
+  --base: #F2EDE2;
+  --surface: #FFFFFF;
+  --surface-2: #EAE3D5;
+  --surface-3: #DFD6C3;
 
-  --ink: #F8FAFC;
-  --ink-2: #B0C4E4;
-  --ink-3: #738BB3;
+  --ink: #1A1A1A;
+  --ink-2: #4A463F;
+  --ink-3: #787168;
 
-  --line: #1E2E5C;
-  --line-strong: #2E4890;
+  --line: rgba(26, 26, 26, 0.14);
+  --line-strong: rgba(20, 80, 184, 0.48);
 
-  /* Primary Accent — IPL Trophy Gold & Saffron Orange */
-  --accent: #F5A623;
-  --accent-ink: #060916;
-  --accent-soft: rgba(245, 166, 35, 0.15);
-  --ipl-orange: #EF4123;
-  --ipl-blue: #19398A;
+  /* Primary Accent — Cobalt Paper & Poppy Red */
+  --accent: #1450B8;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(20, 80, 184, 0.1);
+  --ipl-orange: #D83828;
+  --ipl-blue: #1450B8;
 
-  /* Broadcast Secondary Signal */
-  --sky: #5BA4E5;
-  --sky-soft: rgba(91, 164, 229, 0.16);
+  /* Secondary Cut-Paper Signal */
+  --sky: #1450B8;
+  --sky-soft: rgba(20, 80, 184, 0.1);
 
   /* Semantic Clue & Outcome Signals */
-  --exact: #16A34A;
-  --exact-edge: #22C55E;
+  --exact: #48963B;
+  --exact-edge: #3A7D2E;
   --close: #D97706;
-  --close-edge: #F59E0B;
-  --miss: #243554;
-  --miss-edge: #374E78;
-  --danger: #DC2626;
-  --danger-soft: rgba(220, 38, 38, 0.14);
+  --close-edge: #B45309;
+  --miss: #EAE3D5;
+  --miss-edge: #C9BFAC;
+  --danger: #D83828;
+  --danger-soft: rgba(216, 56, 40, 0.12);
 
-  /* FORM — Locked geometry */
+  /* FORM — Cut-paper geometry */
   --radius-sm: 4px;
   --radius: 8px;
   --radius-pill: 999px;
 
-  /* SHADOW — Two-tier depth only */
-  --shadow-near: 0 2px 8px rgba(3, 7, 18, 0.45);
-  --shadow-far: 0 16px 40px -8px rgba(2, 6, 16, 0.72);
+  /* SHADOW — Paper lift */
+  --shadow-near: 0 2px 6px rgba(26, 26, 26, 0.08);
+  --shadow-far: 0 12px 28px -8px rgba(26, 26, 26, 0.14);
 
-  /* MOTION — Three durations, two easings */
+  /* MOTION — Crisp paper settle */
   --dur-fast: 120ms;
   --dur: 220ms;
   --dur-slow: 420ms;
