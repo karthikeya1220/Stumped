@@ -1,3 +1,4 @@
+import { ClerkClientProvider } from '@/components/ClerkClientProvider';
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono, Patrick_Hand } from 'next/font/google';
 import './globals.css';
@@ -49,25 +50,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${patrickHand.variable} ${dmSans.variable} ${jetbrains.variable}`}>
       <body>
-        <AppProvider>
+        <ClerkClientProvider>
+          <AppProvider>
           <BroadcastHeader />
           <main id="app-viewport" className="main-viewport" tabIndex={-1}>
-            {children}
+          {children}
           </main>
           <footer className="site-footer">
-            <div className="footer-inner">
-              <div>
-                <strong>Stumped</strong> · Server-authoritative IPL daily puzzles · Cricsheet 2008–2026 dataset
-              </div>
-              <div className="mono" style={{ fontSize: '0.75rem' }}>
-                Clues: <span style={{ color: 'var(--exact-edge)' }}>Exact</span> ·{' '}
-                <span style={{ color: 'var(--close-edge)' }}>Close</span> ·{' '}
-                <span style={{ color: 'var(--ink-3)' }}>Miss</span>
-              </div>
-            </div>
+          <div className="footer-inner">
+          <div>
+          <strong>Stumped</strong> · Server-authoritative IPL daily puzzles · Cricsheet 2008–2026 dataset
+          </div>
+          <div className="mono" style={{ fontSize: '0.75rem' }}>
+          Clues: <span style={{ color: 'var(--exact-edge)' }}>Exact</span> ·{' '}
+          <span style={{ color: 'var(--close-edge)' }}>Close</span> ·{' '}
+          <span style={{ color: 'var(--ink-3)' }}>Miss</span>
+          </div>
+          </div>
           </footer>
           <AccountModal />
-        </AppProvider>
+          </AppProvider>
+        </ClerkClientProvider>
       </body>
     </html>
   );

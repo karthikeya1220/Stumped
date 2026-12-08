@@ -1,5 +1,6 @@
 'use client';
 
+import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
@@ -41,7 +42,7 @@ const MODE_NAV = [
 
 export function BroadcastHeader() {
   const pathname = usePathname();
-  const { hub, toast, setAccountModalOpen } = useApp();
+  const { hub, toast } = useApp();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -180,17 +181,22 @@ export function BroadcastHeader() {
             </span>
           </div>
 
-          <button
-            className="btn btn-ghost header-account-btn"
-            type="button"
-            onClick={() => {
-              sfx.paperFlip();
-              setAccountModalOpen(true);
-            }}
-          >
-            <UserIcon size={16} />
-            <span className="header-account-label">{user ? user.handle : 'Guest'}</span>
-          </button>
+          <Show when="signed-out">
+            <SignInButton mode="modal">
+              <button className="btn btn-ghost header-account-btn" type="button" onClick={() => sfx.paperFlip()}>
+                <UserIcon size={16} />
+                <span className="header-account-label">Sign in</span>
+              </button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <button className="btn btn-primary header-account-btn" type="button" onClick={() => sfx.click()}>
+                <span>Join</span>
+              </button>
+            </SignUpButton>
+          </Show>
+          <Show when="signed-in">
+            <UserButton />
+          </Show>
 
           <button
             className="btn btn-ghost btn-icon"

@@ -17,6 +17,11 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || '';
 const TOKEN_KEY = 'stumped_token';
+let clerkTokenGetter: (() => Promise<string | null>) | null = null;
+
+export function setClerkTokenGetter(getter: (() => Promise<string | null>) | null) {
+  clerkTokenGetter = getter;
+}
 
 function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -36,6 +41,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (clerkTokenGetter) {
+    const clerkToken = await clerkTokenGetter().catch(() => null);
+    if (clerkToken) headers['X-Clerk-Token'] = clerkToken;
   }
 
   const res = await fetch(`${API_BASE}${path}`, {

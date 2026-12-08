@@ -1,5 +1,6 @@
 'use client';
 
+import { Show, SignInButton } from '@clerk/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { LeaderboardEntry } from '@/lib/types';
@@ -69,6 +70,33 @@ export default function LeaderboardPage() {
           </button>
         </div>
       </div>
+
+      <Show when="signed-out">
+        <div
+          className="panel"
+          style={{
+            padding: 16,
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <strong>Sign in to claim your ranked handle</strong>
+            <div style={{ color: 'var(--ink-2)', fontSize: '0.88rem', marginTop: 2 }}>
+              Link your Clerk account to lock in your DP, streaks, and spot on Dugout Standings
+            </div>
+          </div>
+          <SignInButton mode="modal">
+            <button type="button" className="btn btn-primary">
+              Sign in with Clerk
+            </button>
+          </SignInButton>
+        </div>
+      </Show>
 
       <div className="panel" style={{ overflowX: 'auto' }}>
         <table className="standings-table">
