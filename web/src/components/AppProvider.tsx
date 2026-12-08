@@ -1,8 +1,7 @@
 'use client';
 
-import { useAuth } from '@clerk/react';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api, setClerkTokenGetter } from '@/lib/api';
+import { api } from '@/lib/api';
 import { launchConfetti, sfx } from '@/lib/audio';
 import type { Envelope, HubData } from '@/lib/types';
 
@@ -35,7 +34,6 @@ function formatCountdown(ms: number): string {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { getToken } = useAuth();
   const [hub, setHub] = useState<HubData | null>(null);
   const [hubError, setHubError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -43,11 +41,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const countdownBaseMs = useRef(0);
-
-  useEffect(() => {
-    setClerkTokenGetter(() => getToken());
-    return () => setClerkTokenGetter(null);
-  }, [getToken]);
   const countdownSyncedAt = useRef(0);
   const toastIdRef = useRef(1);
 
