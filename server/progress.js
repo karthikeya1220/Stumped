@@ -1,10 +1,9 @@
 /**
  * Progression: XP levels, the DP economy, daily streaks, quests and the sweep.
- * Every mutation happens inside the caller's transaction and every reward is
- * written to the ledger, so the leaderboard can never drift from the totals.
+ * Every reward is written to the ledger so the leaderboard stays consistent.
  */
-import { sql, tx } from './db.js';
-import { seededRng, todayIST, yesterdayOf } from './daily.js';
+import { seededRng, yesterdayOf } from './daily.js';
+import { DailyRun, Ledger, QuestProgress, Sweep, User } from './models/index.js';
 
 export const MODES = ['wordle', 'grid', 'path', 'trivia'];
 
@@ -41,66 +40,55 @@ export function levelFor(xp) {
 }
 
 export function publicUser(user) {
-  const progress = levelFor(user.xp);
+  const progress = levelFor(user.xp ?? 0);
   return {
     handle: user.handle,
-    isGuest: Boolean(user.is_guest),
-    xp: user.xp,
-    coins: user.coins,
-    dp: user.dp,
-    streak: user.streak,
-    bestStreak: user.best_streak,
+    isGuest: Boolean(user.isGuest),
+    xp: user.xp ?? 0,
+    coins: user.coins ?? 0,
+    dp: user.dp ?? 0,
+    streak: user.streak ?? 0,
+    bestStreak: user.bestStreak ?? 0,
     ...progress,
   };
 }
 
-export function findUser(userId) {
-  return sql('SELECT * FROM users WHERE id = ?').get(userId) ?? null;
+export async function findUser(userId) {
+  return User.findById(userId).lean();
 }
 
 /** Credit XP / DP / coins and record the entry in the ledger. */
-export function grantRewards(userId, day, source, { xp = 0, dp = 0, coins = 0, now = Date.now() } = {}) {
+export async function grantRewards(userId, day, source, { xp = 0, dp = 0, coins = 0 } = {}) {
   if (!xp && !dp && !coins) return;
-  sql(
-    `UPDATE users
-        SET xp = xp + ?, dp = dp + ?, coins = coins + ?, updated_at = ?
-      WHERE id = ?`,
-  ).run(xp, dp, coins, now, userId);
-  sql(
-    `INSERT INTO ledger (user_id, day, source, dp, coins, xp, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(userId, day, source, dp, coins, xp, now);
+  await Promise.all([
+    User.updateOne({ _id: userId }, { $inc: { xp, dp, coins } }),
+    Ledger.create({ userId, day, source, dp, coins, xp }),
+  ]);
 }
 
-/** Atomically deduct coins inside a caller transaction, returning ok/error. */
-export function spendCoins(userId, day, source, amount, now = Date.now()) {
-  const user = findUser(userId);
-  if (!user || user.coins < amount) {
+/** Atomically deduct coins, returning ok/error. */
+export async function spendCoins(userId, day, source, amount) {
+  const updated = await User.findOneAndUpdate(
+    { _id: userId, coins: { $gte: amount } },
+    { $inc: { coins: -amount } },
+    { new: true },
+  ).lean();
+  if (!updated) {
     return { ok: false, error: `Need ${amount} CR — play more modes or claim quests to earn coins.` };
   }
-  sql('UPDATE users SET coins = coins - ?, updated_at = ? WHERE id = ?').run(amount, now, userId);
-  sql(
-    `INSERT INTO ledger (user_id, day, source, dp, coins, xp, created_at)
-     VALUES (?, ?, ?, 0, ?, 0, ?)`,
-  ).run(userId, day, source, -amount, now);
+  await Ledger.create({ userId, day, source, dp: 0, coins: -amount, xp: 0 });
   return { ok: true };
 }
 
 /** Extend the daily streak when a player finishes their first mode of the day. */
-export function noteDailyCompletion(userId, day, now = Date.now()) {
-  const user = findUser(userId);
+export async function noteDailyCompletion(userId, day) {
+  const user = await findUser(userId);
   if (!user) return { streak: 0, extended: false };
-  if (user.last_streak_day === day) return { streak: user.streak, extended: false };
+  if (user.lastStreakDay === day) return { streak: user.streak, extended: false };
 
-  const streak = user.last_streak_day === yesterdayOf(day) ? user.streak + 1 : 1;
-  const best = Math.max(user.best_streak, streak);
-  sql('UPDATE users SET streak = ?, best_streak = ?, last_streak_day = ?, updated_at = ? WHERE id = ?').run(
-    streak,
-    best,
-    day,
-    now,
-    userId,
-  );
+  const streak = user.lastStreakDay === yesterdayOf(day) ? user.streak + 1 : 1;
+  const bestStreak = Math.max(user.bestStreak ?? 0, streak);
+  await User.updateOne({ _id: userId }, { $set: { streak, bestStreak, lastStreakDay: day } });
   return { streak, extended: true };
 }
 
@@ -161,7 +149,7 @@ export const QUEST_TEMPLATES = [
   {
     id: 'path',
     title: 'Franchise Historian',
-    desc: "Decode a Franchise Path timeline",
+    desc: 'Decode a Franchise Path timeline',
     target: 1,
     metric: 'path_solved',
     dp: 150,
@@ -206,28 +194,23 @@ export function questsFor(day) {
   return picked;
 }
 
-export function bumpQuests(userId, day, metric, amount = 1, now = Date.now()) {
+export async function bumpQuests(userId, day, metric, amount = 1) {
   const defs = questsFor(day).filter((quest) => quest.metric === metric);
   if (!defs.length) return;
   for (const quest of defs) {
-    const row = sql(
-      'SELECT progress FROM challenge_progress WHERE user_id = ? AND day = ? AND challenge_id = ?',
-    ).get(userId, day, quest.id);
+    const row = await QuestProgress.findOne({ userId, day, challengeId: quest.id }).lean();
     const progress = Math.min(quest.target, (row?.progress ?? 0) + amount);
-    sql(
-      `INSERT INTO challenge_progress (user_id, day, challenge_id, progress, claimed)
-       VALUES (?, ?, ?, ?, 0)
-       ON CONFLICT (user_id, day, challenge_id) DO UPDATE SET progress = excluded.progress`,
-    ).run(userId, day, quest.id, progress);
+    await QuestProgress.updateOne(
+      { userId, day, challengeId: quest.id },
+      { $set: { progress }, $setOnInsert: { claimed: false } },
+      { upsert: true },
+    );
   }
 }
 
-export function questsWithProgress(userId, day) {
-  const rows = new Map(
-    sql('SELECT challenge_id, progress, claimed FROM challenge_progress WHERE user_id = ? AND day = ?')
-      .all(userId, day)
-      .map((row) => [row.challenge_id, row]),
-  );
+export async function questsWithProgress(userId, day) {
+  const list = await QuestProgress.find({ userId, day }).lean();
+  const rows = new Map(list.map((row) => [row.challengeId, row]));
   return questsFor(day).map((quest) => {
     const row = rows.get(quest.id);
     const progress = Math.min(quest.target, row?.progress ?? 0);
@@ -244,25 +227,24 @@ export function questsWithProgress(userId, day) {
   });
 }
 
-export function claimQuest(userId, day, questId) {
+export async function claimQuest(userId, day, questId) {
   const quest = questsFor(day).find((item) => item.id === questId);
   if (!quest) return { ok: false, error: 'That quest is not active today.' };
 
-  return tx(() => {
-    const row = sql(
-      'SELECT progress, claimed FROM challenge_progress WHERE user_id = ? AND day = ? AND challenge_id = ?',
-    ).get(userId, day, quest.id);
-    if (!row || row.claimed) return { ok: false, error: 'That reward has already been claimed.' };
-    if (row.progress < quest.target) return { ok: false, error: 'Not finished yet — keep going.' };
+  const claimedDoc = await QuestProgress.findOneAndUpdate(
+    { userId, day, challengeId: quest.id, claimed: false, progress: { $gte: quest.target } },
+    { $set: { claimed: true } },
+    { new: true },
+  ).lean();
 
-    sql('UPDATE challenge_progress SET claimed = 1 WHERE user_id = ? AND day = ? AND challenge_id = ?').run(
-      userId,
-      day,
-      quest.id,
-    );
-    grantRewards(userId, day, `quest:${quest.id}`, { xp: quest.xp, dp: quest.dp, coins: quest.coins });
-    return { ok: true, rewards: { dp: quest.dp, coins: quest.coins, xp: quest.xp } };
-  });
+  if (!claimedDoc) {
+    const existing = await QuestProgress.findOne({ userId, day, challengeId: quest.id }).lean();
+    if (existing?.claimed) return { ok: false, error: 'That reward has already been claimed.' };
+    return { ok: false, error: 'Not finished yet — keep going.' };
+  }
+
+  await grantRewards(userId, day, `quest:${quest.id}`, { xp: quest.xp, dp: quest.dp, coins: quest.coins });
+  return { ok: true, rewards: { dp: quest.dp, coins: quest.coins, xp: quest.xp } };
 }
 
 // ---------------------------------------------------------------------------
@@ -272,54 +254,54 @@ export function claimQuest(userId, day, questId) {
  * Called exactly once per mode completion, after the run row is marked
  * finished. Handles the streak, quest metrics and the four-mode sweep bonus.
  */
-export function recordModeCompletion(userId, day, mode, now = Date.now()) {
-  noteDailyCompletion(userId, day, now);
-  bumpQuests(userId, day, 'modes_completed', 1, now);
+export async function recordModeCompletion(userId, day, _mode) {
+  await noteDailyCompletion(userId, day);
+  await bumpQuests(userId, day, 'modes_completed', 1);
 
-  const finished = sql(
-    'SELECT COUNT(*) AS count FROM daily_runs WHERE user_id = ? AND day = ? AND finished = 1',
-  ).get(userId, day).count;
-
+  const finished = await DailyRun.countDocuments({ userId, day, finished: true });
   if (finished >= MODES.length) {
-    const prior = sql('SELECT 1 AS hit FROM sweeps WHERE user_id = ? AND day = ?').get(userId, day);
-    if (!prior) {
-      sql('INSERT INTO sweeps (user_id, day, claimed_at) VALUES (?, ?, ?)').run(userId, day, now);
-      grantRewards(userId, day, 'daily-sweep', { xp: 250, dp: 500, coins: 150, now });
+    const res = await Sweep.updateOne(
+      { userId, day },
+      { $setOnInsert: { userId, day, claimedAt: new Date() } },
+      { upsert: true },
+    );
+    if (res.upsertedCount > 0) {
+      await grantRewards(userId, day, 'daily-sweep', { xp: 250, dp: 500, coins: 150 });
       return { sweep: true };
     }
   }
   return { sweep: false };
 }
 
-export function dailySummary(userId, day) {
-  const rows = sql('SELECT mode, state, score, solved, finished FROM daily_runs WHERE user_id = ? AND day = ?').all(
-    userId,
-    day,
-  );
+export async function dailySummary(userId, day) {
+  const rows = await DailyRun.find({ userId, day }).lean();
   const modes = {};
   for (const mode of MODES) {
     const row = rows.find((item) => item.mode === mode);
-    const state = row ? JSON.parse(row.state) : null;
     modes[mode] = {
       started: Boolean(row),
       finished: Boolean(row?.finished),
       solved: Boolean(row?.solved),
-      status: state?.status ?? 'unplayed',
+      status: row?.state?.status ?? 'unplayed',
       score: row?.score ?? 0,
     };
   }
   return modes;
 }
 
-export function historyFor(userId, day, days = 7) {
+export async function historyFor(userId, day, days = 7) {
   const startDay = new Date(Date.parse(`${day}T00:00:00Z`) - (days - 1) * 86400000).toISOString().slice(0, 10);
-  const rows = sql(
-    'SELECT day, mode, finished FROM daily_runs WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day',
-  ).all(userId, startDay, day);
+  const rows = await DailyRun.find(
+    { userId, day: { $gte: startDay, $lte: day }, finished: true },
+    { day: 1, mode: 1 },
+  )
+    .sort({ day: 1 })
+    .lean();
+
   const byDay = new Map();
   for (const row of rows) {
     if (!byDay.has(row.day)) byDay.set(row.day, new Set());
-    if (row.finished) byDay.get(row.day).add(row.mode);
+    byDay.get(row.day).add(row.mode);
   }
   const out = [];
   for (let i = days - 1; i >= 0; i -= 1) {
@@ -329,15 +311,28 @@ export function historyFor(userId, day, days = 7) {
   return out;
 }
 
-export function modeTotals(userId) {
-  return sql(
-    `SELECT mode,
-            COUNT(*) AS played,
-            SUM(finished) AS finished,
-            SUM(solved) AS solved,
-            MAX(score) AS best
-       FROM daily_runs
-      WHERE user_id = ?
-      GROUP BY mode`,
-  ).all(userId);
+export async function modeTotals(userId) {
+  const rows = await DailyRun.aggregate([
+    { $match: { userId } },
+    {
+      $group: {
+        _id: '$mode',
+        played: { $sum: 1 },
+        finished: { $sum: { $cond: ['$finished', 1, 0] } },
+        solved: { $sum: { $cond: ['$solved', 1, 0] } },
+        best: { $max: '$score' },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        mode: '$_id',
+        played: 1,
+        finished: 1,
+        solved: 1,
+        best: 1,
+      },
+    },
+  ]);
+  return rows;
 }

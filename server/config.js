@@ -17,7 +17,7 @@ const flag = (name, fallback = false) => {
 
 export const config = {
   port: Number(process.env.PORT ?? 3000),
-  dbPath: process.env.DB_PATH ?? path.join(ROOT, 'data', 'Stumped.db'),
+  mongoUri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/stumped',
   publicDir: process.env.PUBLIC_DIR ?? defaultPublicDir,
   sessionDays: Number(process.env.SESSION_DAYS ?? 30),
   secureCookies: flag('COOKIE_SECURE', process.env.NODE_ENV === 'production'),

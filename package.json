@@ -2,7 +2,7 @@
   "name": "Stumped",
   "version": "1.0.0",
   "private": true,
-  "description": "Stumped — a daily IPL cricket games platform with a server-authoritative puzzle engine, accounts, streaks, quests and leaderboards.",
+  "description": "Stumped — MERN + Next.js daily IPL cricket games platform with a server-authoritative puzzle engine, MongoDB persistence, accounts, streaks, quests and leaderboards.",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"
@@ -12,6 +12,7 @@
     "dev": "node --watch server/index.js",
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
+    "seed": "node server/seed.js",
     "test": "node --test test/"
   },
   "dependencies": {

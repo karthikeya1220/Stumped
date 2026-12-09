@@ -1,4 +1,4 @@
-import { getApp } from '../app/api/src/app.js';
+import { getApp } from '../server/app.js';
 
 export default async function handler(req, res) {
   const app = await getApp();

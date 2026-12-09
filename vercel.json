@@ -4,7 +4,7 @@
   "outputDirectory": "web/out",
   "functions": {
     "api/[...path].js": {
-      "includeFiles": "app/api/**"
+      "includeFiles": "server/**"
     }
   }
 }

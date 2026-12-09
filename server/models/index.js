@@ -7,7 +7,7 @@ const userSchema = new Schema(
     handle: { type: String, required: true },
     handleKey: { type: String, required: true, unique: true, index: true },
     email: { type: String, unique: true, sparse: true },
-    passwordHash: { type: String },
+    passwordHash: { type: String, default: null },
     isGuest: { type: Boolean, default: true },
     xp: { type: Number, default: 0 },
     coins: { type: Number, default: 0 },
@@ -49,6 +49,26 @@ const titleRunSchema = new Schema(
     state: { type: Schema.Types.Mixed, required: true },
     day: { type: String, default: null },
     awarded: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+const auctionRunSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+    state: { type: Schema.Types.Mixed, required: true },
+    day: { type: String, default: null },
+    awarded: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+const blitzRunSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+    state: { type: Schema.Types.Mixed, required: true },
+    bestStreak: { type: Number, default: 0 },
+    day: { type: String, default: null },
   },
   { timestamps: true },
 );
@@ -121,13 +141,13 @@ const seasonSchema = new Schema({
   purpleCap: { type: Schema.Types.Mixed },
 });
 
-const triviaSchema = new Schema({
-  id: { type: String, required: true, unique: true },
-  q: { type: String, required: true },
+const triviaQuestionSchema = new Schema({
+  id: { type: String, required: true, unique: true, index: true },
   category: { type: String, required: true },
+  q: { type: String, required: true },
   options: [{ type: String }],
   answer: { type: String, required: true },
-  exp: { type: String, required: true },
+  exp: { type: String, default: '' },
 });
 
 const metaRecordSchema = new Schema({
@@ -135,30 +155,19 @@ const metaRecordSchema = new Schema({
   value: { type: Schema.Types.Mixed, required: true },
 });
 
-const playerSeasonSchema = new Schema({
-  playerId: { type: Number, required: true, index: true },
-  name: { type: String, required: true },
-  team: { type: String, required: true },
-  season: { type: Number, required: true, index: true },
-  rating: { type: Number, required: true },
-  isChampion: { type: Boolean, default: false },
-  isOrangeCap: { type: Boolean, default: false },
-  isPurpleCap: { type: Boolean, default: false },
-  isPotmFinal: { type: Boolean, default: false },
-});
-playerSeasonSchema.index({ playerId: 1, team: 1, season: 1 }, { unique: true });
-playerSeasonSchema.index({ team: 1, season: 1 });
-
 export const User = mongoose.models.User || mongoose.model('User', userSchema);
 export const Session = mongoose.models.Session || mongoose.model('Session', sessionSchema);
 export const DailyRun = mongoose.models.DailyRun || mongoose.model('DailyRun', dailyRunSchema);
 export const TitleRun = mongoose.models.TitleRun || mongoose.model('TitleRun', titleRunSchema);
-export const QuestProgress = mongoose.models.QuestProgress || mongoose.model('QuestProgress', questProgressSchema);
+export const AuctionRun = mongoose.models.AuctionRun || mongoose.model('AuctionRun', auctionRunSchema);
+export const BlitzRun = mongoose.models.BlitzRun || mongoose.model('BlitzRun', blitzRunSchema);
+export const QuestProgress =
+  mongoose.models.QuestProgress || mongoose.model('QuestProgress', questProgressSchema);
 export const Sweep = mongoose.models.Sweep || mongoose.model('Sweep', sweepSchema);
 export const Ledger = mongoose.models.Ledger || mongoose.model('Ledger', ledgerSchema);
 export const GridPick = mongoose.models.GridPick || mongoose.model('GridPick', gridPickSchema);
 export const Player = mongoose.models.Player || mongoose.model('Player', playerSchema);
 export const Season = mongoose.models.Season || mongoose.model('Season', seasonSchema);
-export const TriviaQuestion = mongoose.models.TriviaQuestion || mongoose.model('TriviaQuestion', triviaSchema);
+export const TriviaQuestion =
+  mongoose.models.TriviaQuestion || mongoose.model('TriviaQuestion', triviaQuestionSchema);
 export const MetaRecord = mongoose.models.MetaRecord || mongoose.model('MetaRecord', metaRecordSchema);
-export const PlayerSeason = mongoose.models.PlayerSeason || mongoose.model('PlayerSeason', playerSeasonSchema);
