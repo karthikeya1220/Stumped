@@ -5,6 +5,7 @@ import './globals.css';
 import { AccountModal } from '@/components/AccountModal';
 import { AppProvider } from '@/components/AppProvider';
 import { BroadcastHeader } from '@/components/BroadcastHeader';
+import { GuestPlayGate } from '@/components/GuestPlayGate';
 
 const patrickHand = Patrick_Hand({
   subsets: ['latin'],
@@ -54,7 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppProvider>
           <BroadcastHeader />
           <main id="app-viewport" className="main-viewport" tabIndex={-1}>
-          {children}
+            <GuestPlayGate>{children}</GuestPlayGate>
           </main>
           <footer className="site-footer">
           <div className="footer-inner">

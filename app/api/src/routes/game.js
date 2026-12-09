@@ -4,7 +4,7 @@ import { PLAYER_BY_ID, PLAYERS, TRIVIA, searchPlayers } from '../data/index.js';
 import { SOLVABLE_BOARDS } from '../data/grid-boards.js';
 import { dailyPuzzles, msUntilReset, todayIST } from '../engine/daily.js';
 import { loadRun, saveRun } from '../engine/runs.js';
-import { GridPick, TitleRun, User } from '../models/index.js';
+import { DailyRun, GridPick, TitleRun, User } from '../models/index.js';
 import {
   bumpQuests,
   grantRewards,
@@ -28,6 +28,28 @@ import {
 } from '../engine/titlerun.js';
 
 export const gameRouter = express.Router();
+const MAX_GUEST_GAMES = 2;
+
+async function checkGuestLimit(req, res, mode, isReplay = false) {
+  if (!req.user?.isGuest || req.headers['x-clerk-token']) return false;
+  const runs = await DailyRun.find({ userId: req.user._id }, { mode: 1, finished: 1, moves: 1 }).lean();
+  const playedModes = new Set(runs.filter((r) => r.finished || r.moves > 0).map((r) => r.mode));
+  if (isReplay && playedModes.size >= MAX_GUEST_GAMES) {
+    res.status(403).json({
+      error: `Free guest limit reached (${MAX_GUEST_GAMES} games). Sign in to keep playing.`,
+      code: 'GUEST_LIMIT_REACHED',
+    });
+    return true;
+  }
+  if (!isReplay && playedModes.size >= MAX_GUEST_GAMES && !playedModes.has(mode)) {
+    res.status(403).json({
+      error: `Free guest limit reached (${MAX_GUEST_GAMES} games). Sign in to keep playing.`,
+      code: 'GUEST_LIMIT_REACHED',
+    });
+    return true;
+  }
+  return false;
+}
 const PATH_POOL = PLAYERS.filter((p) => p.path.length >= 2);
 const int = (v) => (Number.isInteger(v) ? v : null);
 
@@ -138,6 +160,7 @@ gameRouter.get('/daily/wordle', async (req, res, next) => {
 
 gameRouter.post('/daily/wordle/new', async (req, res, next) => {
   try {
+    if (await checkGuestLimit(req, res, 'wordle', true)) return;
     const day = todayIST();
     const prev = await loadRun(req.user._id, day, 'wordle');
     const nextTarget = pickRandomExcluding(PLAYERS, (p) => p.id === prev?.targetId);
@@ -299,6 +322,7 @@ gameRouter.get('/daily/grid', async (req, res, next) => {
 
 gameRouter.post('/daily/grid/new', async (req, res, next) => {
   try {
+    if (await checkGuestLimit(req, res, 'grid', true)) return;
     const day = todayIST();
     const prev = await loadRun(req.user._id, day, 'grid');
     const nextBoard = pickRandomExcluding(SOLVABLE_BOARDS, (b) => b.index === prev?.boardIndex);
@@ -461,6 +485,7 @@ gameRouter.get('/daily/path', async (req, res, next) => {
 
 gameRouter.post('/daily/path/new', async (req, res, next) => {
   try {
+    if (await checkGuestLimit(req, res, 'path', true)) return;
     const day = todayIST();
     const prev = await loadRun(req.user._id, day, 'path');
     const nextTarget = pickRandomExcluding(PATH_POOL, (p) => p.id === prev?.targetId);
@@ -561,6 +586,7 @@ gameRouter.get('/daily/trivia', async (req, res, next) => {
 
 gameRouter.post('/daily/trivia/new', async (req, res, next) => {
   try {
+    if (await checkGuestLimit(req, res, 'trivia', true)) return;
     const day = todayIST();
     const prev = await loadRun(req.user._id, day, 'trivia');
     const questions = buildRandomTriviaRound();
